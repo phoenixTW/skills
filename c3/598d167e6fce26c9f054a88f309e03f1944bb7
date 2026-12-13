@@ -1,0 +1,23 @@
+skills/engineering/README.md
+  s_d56e6e1d8272bb::t_7c22e369cc431c 10
+skills/engineering/correct/SKILL.md
+  s_d56e6e1d8272bb::t_f034ebfd826415 1-16
+skills/engineering/correct/agents/openai.yaml
+  s_d56e6e1d8272bb::t_23f66373f5a101 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c3598d167e6fce26c9f054a88f309e03f1944bb7",
+  "prompts": {},
+  "sessions": {
+    "s_d56e6e1d8272bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26fd3-4803-78d1-8b78-5187afaac80d",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
