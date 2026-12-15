@@ -6,11 +6,13 @@ This repo is **not** an official release of Matt's skills, and it is **not** a d
 
 ## Attribution
 
-A large part of this hub is copied from Matt Pocock's [skills](https://github.com/mattpocock/skills) collection (MIT). Those skills remain his work; this repo keeps owned copies so the hub can evolve independently.
+A large part of this hub is copied from Matt Pocock's [skills](https://github.com/mattpocock/skills) collection (MIT). Those skills remain his work. This hub maintains local copies that can evolve independently.
 
 - Upstream: [github.com/mattpocock/skills](https://github.com/mattpocock/skills)
 - Site / newsletter: [aihero.dev](https://www.aihero.dev/s/skills-newsletter)
 - Install upstream (optional): `npx skills@latest add mattpocock/skills` or `claude plugins install mattpocock-skills`
+
+Ayoub Ghriss authored [i-have-adhd](https://github.com/ayghri/i-have-adhd). See the [local copy's upstream reference](skills/productivity/i-have-adhd/UPSTREAM.md) for the source revision and license.
 
 Phoenix-authored skills in this hub include (among others) `delegate`, `caveman`, `coding-standards`, `blueprint`, `create-worktree`, `drop-worktree`, `zoom-out`, and `setup-phoenixtw-skills`.
 
@@ -125,3 +127,4 @@ MIT.
 
 - Phoenix-authored material: Copyright (c) 2026 Kaustav Chakraborty (see [`LICENSE`](LICENSE)).
 - Skills copied from [mattpocock/skills](https://github.com/mattpocock/skills): Copyright (c) 2026 Matt Pocock, MIT, with attribution above.
+- `i-have-adhd` is Copyright (c) 2026 Ayoub Ghriss, [MIT](skills/productivity/i-have-adhd/LICENSE).

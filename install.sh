@@ -93,7 +93,13 @@ extract_skill_name() {
 # Extract skill description from SKILL.md
 extract_skill_description() {
   local skill_file="$1"
-  grep -E '^description:' "$skill_file" | sed 's/description: //' | sed 's/"//g' | xargs
+  local description
+  description=$(sed -n 's/^description:[[:space:]]*//p' "$skill_file")
+  case "$description" in
+    \"*\") description=${description#\"}; description=${description%\"} ;;
+    \'*\') description=${description#\'}; description=${description%\'} ;;
+  esac
+  printf '%s\n' "$description"
 }
 
 # Display available skills
@@ -115,7 +121,7 @@ display_skills() {
     IFS=':' read -r category skill_name skill_path <<< "$skill"
 
     if [[ "$category" != "$current_category" ]]; then
-      echo -e "${BLUE}## ${category^}${NC}"
+      echo -e "${BLUE}## ${category}${NC}"
       current_category="$category"
     fi
 
@@ -142,8 +148,8 @@ get_agent_dirs() {
   if [[ -d "$HOME/.cursor" ]]; then
     dirs+=("$HOME/.cursor")
   fi
-  if [[ -d "$HOME/.codex" ]]; then
-    dirs+=("$HOME/.codex")
+  if [[ -d "$HOME/.codex" || -d "$HOME/.agents" ]]; then
+    dirs+=("$HOME/.agents")
   fi
 
   printf '%s\n' "${dirs[@]}"
@@ -158,20 +164,9 @@ copy_skill() {
 
   # Create destination directory
   local dest_skill_dir="$dest_dir/skills/$skill_name"
-  mkdir -p "$dest_skill_dir"
-
-  # Copy skill files
-  if [[ -f "$skill_path/SKILL.md" ]]; then
-    cp "$skill_path/SKILL.md" "$dest_skill_dir/SKILL.md"
-    log_success "Installed: $skill_name"
-  fi
-
-  # Copy bundled resources (if any)
-  for file in "$skill_path"/*.md; do
-    if [[ -f "$file" && "$(basename "$file")" != "SKILL.md" ]]; then
-      cp "$file" "$dest_skill_dir/"
-    fi
-  done
+  mkdir -p "$dest_skill_dir" || return 1
+  cp -R "$skill_path/." "$dest_skill_dir/" || return 1
+  log_success "Installed: $skill_name"
 }
 
 # Interactive selection using fzf if available, otherwise numbered menu
@@ -179,8 +174,7 @@ select_skills_interactive() {
   local skills=("$@")
 
   if command -v fzf &> /dev/null; then
-    log_info "Using fzf for selection (Ctrl+D to deselect, Ctrl+A to select all)"
-    echo ""
+    log_info "Use Tab to select a skill and Enter to confirm." >&2
 
     local selected=()
     while IFS= read -r skill; do
@@ -190,30 +184,31 @@ select_skills_interactive() {
         local skill_file="$skill_path/SKILL.md"
         local name=$(extract_skill_name "$skill_file")
         local description=$(extract_skill_description "$skill_file")
-        printf "%-30s %s\n" "$name" "$description"
+        printf '%s:%s:%s\t%-30s %s\n' "$category" "$skill_name" "$skill_path" "$name" "$description"
       done | \
-      fzf --multi --height 50% --border --prompt "Select skills to install > " --preview-window hidden)
+      fzf --multi --height 50% --border --prompt "Select skills to install > " --preview-window hidden \
+        --delimiter $'\t' --with-nth 2.. | cut -f1)
 
     if [[ ${#selected[@]} -eq 0 ]]; then
-      log_warn "No skills selected."
+      log_warn "No skills selected." >&2
       exit 0
     fi
 
     printf '%s\n' "${selected[@]}"
   else
-    echo ""
-    log_info "Using numbered menu (fzf not found - install for better UX)"
-    echo ""
+    echo "" >&2
+    log_info "Using numbered menu (fzf not found - install for better UX)" >&2
+    echo "" >&2
 
     for i in "${!skills[@]}"; do
       IFS=':' read -r category skill_name skill_path <<< "${skills[$i]}"
       local skill_file="$skill_path/SKILL.md"
       local name=$(extract_skill_name "$skill_file")
-      printf "%3d) %s\n" "$((i+1))" "$name"
+      printf "%3d) %s\n" "$((i+1))" "$name" >&2
     done
 
-    echo ""
-    echo "Enter skill numbers (comma-separated, e.g., 1,3,5 or 1-5):"
+    echo "" >&2
+    echo "Enter skill numbers (comma-separated, e.g., 1,3,5 or 1-5):" >&2
     read -r input
 
     local selected=()
@@ -239,7 +234,7 @@ select_skills_interactive() {
     done
 
     if [[ ${#selected[@]} -eq 0 ]]; then
-      log_warn "No valid selections."
+      log_warn "No valid selections." >&2
       exit 0
     fi
 
@@ -268,7 +263,7 @@ main() {
 
   local agent_dirs=($(get_agent_dirs))
   local i=1
-  for dir in "${agent_dirs[@]}"; do
+  for dir in ${agent_dirs[@]+"${agent_dirs[@]}"}; do
     echo "  $i) $dir"
     ((i++))
   done
@@ -310,7 +305,9 @@ main() {
 
   case $select_option in
     1)
-      skills_to_install=($(select_skills_interactive "${skills[@]}"))
+      while IFS= read -r skill; do
+        skills_to_install+=("$skill")
+      done < <(select_skills_interactive "${skills[@]}")
       ;;
     2)
       skills_to_install=("${skills[@]}")
@@ -319,9 +316,9 @@ main() {
       echo ""
       echo "Select categories (comma-separated):"
       echo "  1) engineering"
-      echo "  2) product"
+      echo "  2) productivity"
       echo ""
-      read -p "Enter option [1-2]: " category_choice
+      read -p "Enter option [1, 2, or 1,2]: " category_choice
 
       local categories=()
       case $category_choice in
@@ -329,10 +326,10 @@ main() {
           categories=("engineering")
           ;;
         2)
-          categories=("product")
+          categories=("productivity")
           ;;
-        ,)
-          categories=("engineering" "product")
+        1,2|2,1|,)
+          categories=("engineering" "productivity")
           ;;
         *)
           log_error "Invalid selection."
@@ -371,9 +368,9 @@ main() {
     IFS=':' read -r category skill_name skill_path <<< "$skill"
 
     if copy_skill "$skill_path" "$dest_dir"; then
-      ((installed++))
+      ((installed+=1))
     else
-      ((failed++))
+      ((failed+=1))
     fi
   done
 
