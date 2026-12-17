@@ -1,0 +1,5 @@
+interface:
+  display_name: "Refactoring"
+  short_description: "Suggest refactorings before a change, apply on pick"
+policy:
+  allow_implicit_invocation: false

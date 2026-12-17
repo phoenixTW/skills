@@ -34,7 +34,13 @@ Ask only decisions that would change the plan — at most 1–2 at a time. Look 
 
 **Done when:** no open blockers, or the user said proceed with stated assumptions.
 
-### 4. Write the blueprint
+### 4. Refactor first
+
+Read [`../refactoring/SKILL.md`](../refactoring/SKILL.md) and run its Suggest steps with the ticket as the next change and the touch list as the starting point. Put each suggestion, with its missing tests ahead of it, at the start of Implementation steps, marked **Proposed**. The user accepts or declines them with the blueprint.
+
+**Done when:** every suggestion is a proposed step, or there is nothing to refactor first and the blueprint leaves the section out.
+
+### 5. Write the blueprint
 
 Create `.scratch/<feature-slug>/` if needed. Write `BLUEPRINT.md` using the template below. Open the file with the never-commit banner. Slug from the ticket or feature name.
 
@@ -42,7 +48,7 @@ If the user asks to commit the blueprint, refuse and remind: `.scratch/` is loca
 
 **Done when:** every scenario is explicit, every implementation step cites files + methods, and standards are named.
 
-### 5. Present
+### 6. Present
 
 Show the plan. Iterate on feedback. When the user accepts, stop. Next session: `/implement` against this blueprint; QA runs Edge + Failure end to end.
 
@@ -120,6 +126,12 @@ Planned against `/coding-standards`.
 `<Entrypoint>` → `<MethodA>` → `<MethodB>` → …
 
 ## Implementation steps
+
+### Proposed: refactor first (omit if none)
+
+1. **<refactoring>** — smell: …; payoff: …; files: …; methods: …; tests to add first: …; if declined: <what changes in the steps below>
+
+### Feature
 
 1. **<step>** — files: …; methods: …; TDD seam: …; unlocks scenarios: …
 2. …

@@ -13,6 +13,7 @@ Reachable only when you type them.
 - **[drop-worktree](./drop-worktree/SKILL.md)**: Safely remove a git worktree and its branch (checks for open PRs first).
 - **[grill-with-docs](./grill-with-docs/SKILL.md)**: Grilling session that also builds your project's domain model, sharpening terminology and updating `CONTEXT.md` and ADRs inline.
 - **[improve-codebase-architecture](./improve-codebase-architecture/SKILL.md)**: Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.
+- **[refactoring](./refactoring/SKILL.md)**: Suggest the few refactorings that make a planned change easier, then apply the ones you pick in small, test-backed steps. `/blueprint` also loads it.
 - **[setup-phoenixtw-skills](./setup-phoenixtw-skills/SKILL.md)**: Configure this repo for the hub skills (issue tracker, triage labels, domain doc layout). Run once per repo.
 - **[setup-matt-pocock-skills](./setup-matt-pocock-skills/SKILL.md)**: Matt Pocock's original setup skill (kept as a faithful copy). Prefer `/setup-phoenixtw-skills` for this hub.
 - **[to-spec](./to-spec/SKILL.md)**: Turn the current conversation into a spec and publish it to the issue tracker.
