@@ -36,6 +36,7 @@ Model- or user-reachable (rich trigger phrasing so the model can reach for them)
 - **[research](./research/SKILL.md)**: Investigate a question against high-trust primary sources and capture cited findings as Markdown.
 - **[tdd](./tdd/SKILL.md)**: Test-driven development with a red-green-refactor loop.
 - **[domain-modeling](./domain-modeling/SKILL.md)**: Build and sharpen a project's domain model via `CONTEXT.md` and ADRs.
+- **[context-engineering](./context-engineering/SKILL.md)**: Curate what the agent sees: rules files, specs, source, error output, and context budget. Adapted from Addy Osmani's agent-skills.
 - **[codebase-design](./codebase-design/SKILL.md)**: Shared discipline and vocabulary for designing deep modules.
 - **[code-review](./code-review/SKILL.md)**: Two-axis review of the diff since a fixed point: Standards and Spec.
 - **[github-review](./github-review/SKILL.md)**: Review a GitHub PR on your behalf and post only critical findings as inline comments (draft first, post on approval).

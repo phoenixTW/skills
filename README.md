@@ -12,6 +12,8 @@ A large part of this hub is copied from Matt Pocock's [skills](https://github.co
 - Site / newsletter: [aihero.dev](https://www.aihero.dev/s/skills-newsletter)
 - Install upstream (optional): `npx skills@latest add mattpocock/skills` or `claude plugins install mattpocock-skills`
 
+`context-engineering` is copied from Addy Osmani's [agent-skills](https://github.com/addyosmani/agent-skills) (MIT, Copyright (c) 2025 Addy Osmani).
+
 Ayoub Ghriss authored [i-have-adhd](https://github.com/ayghri/i-have-adhd). See the [local copy's upstream reference](skills/productivity/i-have-adhd/UPSTREAM.md) for the source revision and license.
 
 Phoenix-authored skills in this hub include (among others) `delegate`, `caveman`, `coding-standards`, `blueprint`, `create-worktree`, `drop-worktree`, `zoom-out`, and `setup-phoenixtw-skills`.
@@ -127,4 +129,5 @@ MIT.
 
 - Phoenix-authored material: Copyright (c) 2026 Kaustav Chakraborty (see [`LICENSE`](LICENSE)).
 - Skills copied from [mattpocock/skills](https://github.com/mattpocock/skills): Copyright (c) 2026 Matt Pocock, MIT, with attribution above.
+- `context-engineering` is copied from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills): Copyright (c) 2025 Addy Osmani, MIT.
 - `i-have-adhd` is Copyright (c) 2026 Ayoub Ghriss, [MIT](skills/productivity/i-have-adhd/LICENSE).
