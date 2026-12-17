@@ -1,0 +1,28 @@
+skills/engineering/accessibility-engineering/scripts/audit-a11y.sh
+  s_624ea016258ced::t_240d953fc55cef 1-233
+skills/engineering/accessibility-engineering/references/shared/accessibility-checklist.md
+  s_624ea016258ced::t_32752aaab2d6eb 1-160
+skills/engineering/accessibility-engineering/SKILL.md
+  s_624ea016258ced::t_5ffa5504b12b0b 1-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c866f89d704a4eca2edc66a79016f6a73a32de3c",
+  "prompts": {},
+  "humans": {
+    "h_2de6621d66791b": {
+      "author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  },
+  "sessions": {
+    "s_624ea016258ced": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d82e9bc9-1265-45fb-ba36-782e310a2d9d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
