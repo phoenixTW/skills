@@ -1,0 +1,21 @@
+skills/engineering/README.md
+  s_4d46b3398ea62e::t_32f4788fafe77a 9
+skills/engineering/critique/SKILL.md
+  s_4d46b3398ea62e::t_32f4788fafe77a 1-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d63809c8fc9e34f629ab60b6d912aba473be5631",
+  "prompts": {},
+  "sessions": {
+    "s_4d46b3398ea62e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2893b-3c36-7c30-bbb3-466ec82d925d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
