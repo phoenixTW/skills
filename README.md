@@ -30,11 +30,23 @@ When you change a skill that originated upstream, treat upstream as the referenc
 
 Install all active skills, the three audit commands and their specialist agents for any combination of supported harnesses.
 
-From GitHub Packages, authenticate once using your GitHub username and a classic personal access token with `read:packages`:
+#### GitHub Packages (authenticated)
+
+On each machine, configure the `@phoenixtw` scope and log in using your GitHub username and a classic personal access token with `read:packages` as the password. GitHub Packages requires authentication even for public npm packages.
 
 ```bash
+npm config set @phoenixtw:registry https://npm.pkg.github.com
 npm login --scope=@phoenixtw --auth-type=legacy --registry=https://npm.pkg.github.com
 ```
+
+Verify the registry and package access:
+
+```bash
+npm config get @phoenixtw:registry
+npm view @phoenixtw/skills version
+```
+
+The first command should print `https://npm.pkg.github.com`. An `E404` referencing `registry.npmjs.org/@phoenixtw%2fskills` means the scope is using the default npm registry. Repeat the configuration above or use the direct GitHub installation below.
 
 Run the interactive installer:
 
@@ -64,7 +76,15 @@ npx --yes @phoenixtw/skills --all --agent claude-code --agent codex \
   --agent grok-build --agent qwen-code --agent pi
 ```
 
-Or install directly from the GitHub repository without package-registry authentication:
+#### Direct GitHub installation (no package-registry login)
+
+Run the same interactive installer directly from the public repository:
+
+```bash
+npx --yes --package github:phoenixTW/skills -- phoenixtw-skills
+```
+
+For unattended installation:
 
 ```bash
 npx --yes --package github:phoenixTW/skills -- \
