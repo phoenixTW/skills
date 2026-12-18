@@ -1,0 +1,88 @@
+agents/pi/phoenix-accessibility-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+skills/engineering/a11y/references/phoenix-accessibility-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-5
+agents/pi/phoenix-security-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+package.json
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 3,21-31
+.agents/plugins/marketplace.json
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-12
+.codex-plugin/plugin.json
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-14
+agents/grok/phoenix-code-reviewer.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-12
+agents/grok/phoenix-web-performance-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-12
+agents/pi/phoenix-test-engineer.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+agents/qwen/phoenix-test-engineer.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+scripts/sync-agents.py
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 2,14,20-31,40-48,54-58,60-72
+install.sh
+  s_dbd120d71fd150::t_9accab95fe24d0 8-16,53,55-62,124,133-136,144-145,149-152,155,161-172,270-271,288,366-373,376,424-437,440,442-448,450-454,469-483,485-528,530-538,541
+  s_dbd120d71fd150::t_d334f64e3f8dfa 7,449,484,529
+skills/engineering/ship/SKILL.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 12
+agents/grok/phoenix-security-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-12
+agents/pi/phoenix-web-performance-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+agents/grok/phoenix-accessibility-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-12
+agents/pi/phoenix-code-reviewer.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+.claude-plugin/marketplace.json
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-12,15
+  s_dbd120d71fd150::t_2673566e21dfcd 13-14
+agents/grok/phoenix-test-engineer.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-12
+agents/qwen/phoenix-security-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+scripts/install-agents.sh
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 4,14
+scripts/test-audit-install.py
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 32
+  s_dbd120d71fd150::t_1f7aad925aeca2 6-7,77-176
+skills/engineering/ship/references/phoenix-test-engineer.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-5
+skills/engineering/webperf/SKILL.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 12
+.claude-plugin/plugin.json
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-16
+agents/qwen/phoenix-accessibility-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+skills/engineering/webperf/references/phoenix-web-performance-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-5
+skills/engineering/ship/references/phoenix-code-reviewer.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-5
+skills/engineering/a11y/SKILL.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 12
+agents/qwen/phoenix-web-performance-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+skills/engineering/ship/references/phoenix-security-auditor.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-5
+agents/qwen/phoenix-code-reviewer.md
+  s_dbd120d71fd150::t_bfc9c2f5e74c56 1-11
+README.md
+  s_dbd120d71fd150::t_37a1e2726156e5 27,29-33,36,39,42,45,47-50,52,54-60,62-75,78-94,97,99-107,109
+agents/README.md
+  s_dbd120d71fd150::t_b83f62c204ccef 3,13,15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "29ca8932663f2ac30ce6e554da7a70e4699842d9",
+  "prompts": {},
+  "sessions": {
+    "s_dbd120d71fd150": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285c9-5b92-7941-9453-1bb793966eae",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
