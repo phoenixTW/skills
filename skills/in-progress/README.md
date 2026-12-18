@@ -2,7 +2,7 @@
 
 Beta. These skills are public on purpose: try them and tell me what breaks. They are excluded from the top-level README highlights until they graduate to a stable bucket, and they can change or disappear without warning.
 
-Linked by `scripts/link-skills.sh`. Skipped from nothing else special in `install.sh` (installable if you pick them).
+Included in the unified installer, native marketplace plugins, and `scripts/link-skills.sh`. See the [installation guide](../../README.md#installation).
 
 - **[blast-radius](./blast-radius/SKILL.md)**: Trace breakage beyond the diff, prove safety facts, fix clear bugs, and assess readiness before a PR or merge. Adapted from PStack. User-invoked.
 - **[unslop](./unslop/SKILL.md)**: Remove AI writing patterns from drafts and final reports while preserving meaning and evidence. Adapted from PStack. Model-invoked.

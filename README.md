@@ -33,10 +33,12 @@ Install all active skills, the three audit commands and their specialist agents 
 From GitHub (no npm account needed):
 
 ```bash
-npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --all --agent claude-code --agent codex --agent grok-build --agent qwen-code --agent pi
+npx --yes --package github:phoenixTW/skills -- \
+  phoenixtw-skills --all --agent claude-code --agent codex \
+  --agent grok-build --agent qwen-code --agent pi
 ```
 
-Once the `phoenixtw-skills` package is published to npm, the same interface is available as:
+The `phoenixtw-skills` package is currently unpublished on npm. After publication, the shorter registry command will be:
 
 ```bash
 npx phoenixtw-skills --all --agent claude-code --agent codex
@@ -86,7 +88,7 @@ codex plugin marketplace add phoenixTW/skills
 codex plugin add phoenix-skills@phoenix-skills
 ```
 
-The plugin provides the same catalog and commands, including self-contained specialist role prompts. Select `phoenix-skills:ship` (or `a11y` / `webperf`) in the skill picker. Codex plugins currently load skills, but custom named TOML agents are discovered from user/project agent directories. Plugin-only installs can still delegate reviews using the role prompts supplied in each command. For named native agents, use the unified CLI installer.
+The plugin provides the same catalog and commands, including self-contained specialist role prompts. Select `phoenix-skills:ship`, `phoenix-skills:a11y`, or `phoenix-skills:webperf` in the skill picker. Codex plugins currently load skills, but custom named TOML agents are discovered from user/project agent directories. Plugin-only installs can still delegate reviews using the role prompts supplied in each command. For named native agents, use the unified CLI installer.
 
 ### Portable skills CLI
 
@@ -94,7 +96,7 @@ The plugin provides the same catalog and commands, including self-contained spec
 npx skills add phoenixTW/skills -g
 ```
 
-This distributes Agent Skills, including the command skills and their portable specialist prompts. Select the underlying `shipping-and-launch`, `accessibility-engineering`, and `performance-optimization` workflows when selecting only the corresponding audit commands. Use the unified CLI for native specialist agent installation.
+This distributes Agent Skills, including the command skills and their portable specialist prompts. Use `--list` to browse the available skills and select the active catalog. The repository also contains archived and miscellaneous skills. When installing only audit commands, include their corresponding workflows in the [agent catalog](agents/README.md). Use the unified CLI to install named specialist agents and their dependencies automatically.
 
 ### Configure a project
 
@@ -114,11 +116,11 @@ Run `python3 scripts/skill_evals.py check` to validate the skill catalog and eva
 | ------------------------------------------------------- | ------------------------ | -------------------------- |
 | [`skills/engineering/`](skills/engineering/README.md)   | Daily code work          | yes                        |
 | [`skills/productivity/`](skills/productivity/README.md) | Daily non-code workflow  | yes                        |
-| [`skills/in-progress/`](skills/in-progress/README.md)   | Beta / feedback          | yes (via `link-skills.sh`) |
+| [`skills/in-progress/`](skills/in-progress/README.md)   | Beta / feedback          | yes                        |
 | [`skills/misc/`](skills/misc/README.md)                 | Rarely used              | **no**                     |
 | [`skills/deprecated/`](skills/deprecated/README.md)     | Retired reference copies | **no**                     |
 
-`install.sh` and `scripts/link-skills.sh` skip `deprecated/` and `misc/`.
+The unified installer, native marketplace plugins, and `scripts/link-skills.sh` skip `deprecated/` and `misc/`.
 
 ## Reference
 
