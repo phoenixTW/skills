@@ -1,0 +1,25 @@
+.github/workflows/publish-package.yml
+  s_dbd120d71fd150::t_c1b1fb3df4097e 1-38
+package.json
+  s_dbd120d71fd150::t_c1b1fb3df4097e 2,31-34
+README.md
+  s_dbd120d71fd150::t_c1b1fb3df4097e 33,36-42,46,49-51,120-123
+scripts/test-audit-install.py
+  s_dbd120d71fd150::t_c1b1fb3df4097e 146-147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b59232c3e112b2489e415de632aca2fea681f500",
+  "prompts": {},
+  "sessions": {
+    "s_dbd120d71fd150": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285c9-5b92-7941-9453-1bb793966eae",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
