@@ -143,6 +143,8 @@ class AuditInstallTest(unittest.TestCase):
     def test_marketplace_manifests_match_catalog(self):
         load = lambda path: json.loads((ROOT / path).read_text())
         package = load("package.json")
+        self.assertEqual(package["name"], "@phoenixtw/skills")
+        self.assertEqual(package["publishConfig"]["registry"], "https://npm.pkg.github.com")
         claude = load(".claude-plugin/plugin.json")
         codex = load(".codex-plugin/plugin.json")
         roots = ["./skills/engineering", "./skills/productivity", "./skills/in-progress"]

@@ -1,5 +1,5 @@
 {
-  "name": "phoenixtw-skills",
+  "name": "@phoenixtw/skills",
   "version": "1.1.0",
   "description": "Agent skills for real engineering - not vibe coding",
   "bin": {
@@ -28,5 +28,8 @@
     "skills/in-progress/",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
 }

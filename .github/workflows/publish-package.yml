@@ -1,0 +1,38 @@
+name: Publish GitHub npm package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+          scope: '@phoenixtw'
+      - run: python3 scripts/skill_evals.py check
+      - run: python3 scripts/sync-agents.py --check
+      - run: python3 scripts/test-audit-install.py
+      - run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify registry installation
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          npm view "@phoenixtw/skills@$version" version
+          npx --yes "@phoenixtw/skills@$version" --help
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

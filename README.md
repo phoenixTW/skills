@@ -30,18 +30,25 @@ When you change a skill that originated upstream, treat upstream as the referenc
 
 Install all active skills, the three audit commands and their specialist agents for any combination of supported harnesses.
 
-From GitHub (no npm account needed):
+From GitHub Packages, authenticate once using your GitHub username and a classic personal access token with `read:packages`:
+
+```bash
+npm login --scope=@phoenixtw --auth-type=legacy --registry=https://npm.pkg.github.com
+```
+
+Install for all five harnesses:
+
+```bash
+npx --yes @phoenixtw/skills --all --agent claude-code --agent codex \
+  --agent grok-build --agent qwen-code --agent pi
+```
+
+Or install directly from the GitHub repository without package-registry authentication:
 
 ```bash
 npx --yes --package github:phoenixTW/skills -- \
   phoenixtw-skills --all --agent claude-code --agent codex \
   --agent grok-build --agent qwen-code --agent pi
-```
-
-The `phoenixtw-skills` package is currently unpublished on npm. After publication, the shorter registry command will be:
-
-```bash
-npx phoenixtw-skills --all --agent claude-code --agent codex
 ```
 
 From an existing checkout:
@@ -109,6 +116,10 @@ bash scripts/link-skills.sh
 ```
 
 Run `python3 scripts/skill_evals.py check` to validate the skill catalog and eval inputs. See the [eval guide](evals/README.md) for behavior checks and the [agent catalog](agents/README.md) for specialist roles and maintenance instructions.
+
+### Publishing updates
+
+The scoped npm package is published to GitHub Packages by the [publish workflow](.github/workflows/publish-package.yml). Bump the package version for a new release and update the plugin manifest versions when shipping the same release through both marketplaces. Run the workflow from GitHub Actions or with `gh workflow run publish-package.yml --ref main`. The workflow uses the repository's `GITHUB_TOKEN` and validates the package before publishing.
 
 ## Buckets
 
