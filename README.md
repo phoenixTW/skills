@@ -28,31 +28,56 @@ When you change a skill that originated upstream, treat upstream as the referenc
 
 ### Unified CLI
 
-Install all active skills, the three audit commands and their specialist agents for any combination of supported harnesses.
+Install all active skills, the three audit commands and their specialist agents for Claude Code, Codex, Grok Build, Qwen Code or Pi. You can select multiple harnesses in the same installation.
 
-#### GitHub Packages (authenticated)
+The CLI requires Node.js with npm and `npx`, and Bash. Direct GitHub installs also require Git. Install your chosen harnesses before using their skills. Pi must be on your `PATH` to install its [pi-subagents extension](https://github.com/nicobailon/pi-subagents).
 
-On each machine, configure the `@phoenixtw` scope and log in using your GitHub username and a classic personal access token with `read:packages` as the password. GitHub Packages requires authentication even for public npm packages.
+#### Option 1 — Direct from GitHub (recommended for a new machine)
 
-```bash
-npm config set @phoenixtw:registry https://npm.pkg.github.com
-npm login --scope=@phoenixtw --auth-type=legacy --registry=https://npm.pkg.github.com
-```
-
-Verify the registry and package access:
+No GitHub Packages account or npm registry setup is required for this public repository.
 
 ```bash
-npm config get @phoenixtw:registry
-npm view @phoenixtw/skills version
+npx --yes --package github:phoenixTW/skills -- phoenixtw-skills
 ```
 
-The first command should print `https://npm.pkg.github.com`. An `E404` referencing `registry.npmjs.org/@phoenixtw%2fskills` means the scope is using the default npm registry. Repeat the configuration above or use the direct GitHub installation below.
+This opens the agent selection menu and installs the current version from the repository's default branch.
 
-Run the interactive installer:
+#### Option 2 — GitHub npm registry (published releases)
 
-```bash
-npx --yes @phoenixtw/skills
-```
+The package `@phoenixtw/skills` is published to [GitHub Packages](https://github.com/users/phoenixTW/packages/npm/package/skills). GitHub requires authentication even for public npm packages.
+
+1. Configure npm on each machine to resolve the PhoenixTW scope through GitHub Packages.
+
+   ```bash
+   npm config set @phoenixtw:registry https://npm.pkg.github.com
+   ```
+
+2. Create a [classic GitHub personal access token](https://github.com/settings/tokens) with the `read:packages` scope. Log in using your GitHub username and the token as the password.
+
+   ```bash
+   npm login --scope=@phoenixtw --auth-type=legacy --registry=https://npm.pkg.github.com
+   ```
+
+3. Verify the registry mapping and package access before installing.
+
+   ```bash
+   npm config get @phoenixtw:registry
+   npm view @phoenixtw/skills version
+   ```
+
+   The first command should print `https://npm.pkg.github.com` and the second should print the published version.
+
+4. Start the interactive installer.
+
+   ```bash
+   npx --yes @phoenixtw/skills@latest
+   ```
+
+For details about authentication, see [GitHub's npm registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry).
+
+#### Select your agents
+
+Both installation options display the same prompt when `--agent` is omitted.
 
 ```text
 Select your agent(s)
@@ -67,39 +92,54 @@ Select your agent(s)
 Enter one or more choices (e.g. 1,2):
 ```
 
-Enter `1,2` to install for Claude Code and Codex, or `a` for every harness. Installation starts immediately for your selections. The default installs all active skills, commands and specialist agents. Use `--skill ship` to select a specific skill before choosing harnesses.
+Enter `1,2` to install for Claude Code and Codex, or `a` for every harness. Installation starts immediately for the selected harnesses. By default, the installer includes all active skills, commands and specialist agents.
 
-Install for all five harnesses without a prompt:
+#### Install specific skills or harnesses
+
+Use `--skill` to select specific skills and `--agent` to select harnesses without the interactive agent prompt. Both flags can be repeated. Selecting an audit command includes its workflow dependencies and specialist agents.
+
+For direct GitHub installation:
 
 ```bash
-npx --yes @phoenixtw/skills --all --agent claude-code --agent codex \
-  --agent grok-build --agent qwen-code --agent pi
+npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --skill ship
+npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --all --agent claude-code --agent codex
+npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --all \
+  --agent claude-code --agent codex --agent grok-build --agent qwen-code --agent pi
 ```
 
-#### Direct GitHub installation (no package-registry login)
-
-Run the same interactive installer directly from the public repository:
+For GitHub Packages, after completing Option 2's setup:
 
 ```bash
-npx --yes --package github:phoenixTW/skills -- phoenixtw-skills
+npx --yes @phoenixtw/skills@latest --skill ship
+npx --yes @phoenixtw/skills@latest --all --agent claude-code --agent codex
+npx --yes @phoenixtw/skills@latest --all \
+  --agent claude-code --agent codex --agent grok-build --agent qwen-code --agent pi
 ```
 
-For unattended installation:
+The final command in each group installs all five harnesses without a prompt. Use `--interactive` for the custom-path and skill selection menu.
+
+#### Install from an existing checkout
+
+From the repository root, run one of these commands depending on how much you want to install.
 
 ```bash
-npx --yes --package github:phoenixTW/skills -- \
-  phoenixtw-skills --all --agent claude-code --agent codex \
-  --agent grok-build --agent qwen-code --agent pi
-```
-
-From an existing checkout:
-
-```bash
+bash install.sh
 bash install.sh --all --agent claude-code --agent codex
 bash install.sh --skill ship --skill a11y --agent grok-build --agent qwen-code
+bash install.sh --interactive
 ```
 
-Run `bash install.sh` without arguments for the same harness selection prompt. Use `bash install.sh --interactive` (or `npx --yes @phoenixtw/skills --interactive`) for the custom-path and skill selection menu. Selecting an audit command includes its workflow dependencies and specialist agents. Selecting Pi with an audit command also installs the [pi-subagents extension](https://github.com/nicobailon/pi-subagents) through Pi's package manager if it is missing. Pi must already be installed and on your PATH.
+#### Troubleshooting npm installation
+
+| Error | Resolution |
+| --- | --- |
+| `E404` from `registry.npmjs.org/@phoenixtw%2fskills` | Configure the scope using `npm config set @phoenixtw:registry https://npm.pkg.github.com`, then complete the GitHub Packages login steps. |
+| Authentication or permission error from `npm.pkg.github.com` | Renew the classic personal access token with `read:packages` and repeat the scoped login. |
+| You do not have a GitHub Packages token | Use the direct GitHub command in Option 1. |
+
+#### Installation locations
+
+Selecting Pi with an audit command also installs `pi-subagents` through Pi's package manager if it is missing.
 
 | Harness | Skills directory | Specialist agents | Example invocation |
 | --- | --- | --- | --- |

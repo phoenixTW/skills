@@ -4,7 +4,7 @@ set -euo pipefail
 # PhoenixTW Skills Installer
 # A flexible installer for AI coding agent skills
 
-VERSION="1.1.2"
+VERSION="1.1.3"
 # Resolve npm's bin symlink and locate the bundled catalog independently of cwd.
 script_path="${BASH_SOURCE[0]}"
 while [[ -L "$script_path" ]]; do
