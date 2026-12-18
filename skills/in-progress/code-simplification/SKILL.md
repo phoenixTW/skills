@@ -1,6 +1,6 @@
 ---
 name: code-simplification
-description: Simplifies code for clarity. Use when refactoring code for clarity without changing behavior. Use when code works but is harder to read, maintain, or extend than it should be. Use when reviewing code that has accumulated unnecessary complexity.
+description: Simplifies working code while preserving behavior. Use when asked to simplify, reduce nesting, or make code easier to read, including a function pasted inline.
 ---
 
 # Code Simplification
@@ -326,6 +326,8 @@ function UserBadge({ user }: Props) {
 - Refactoring code outside the scope of the current task without being asked
 
 ## Verification
+
+For a pasted excerpt, name one before-and-after check with an exact input and expected result for the branch most likely to change. If the code is unavailable to run, include the check in the answer and state that it was unrun.
 
 After completing a simplification pass:
 

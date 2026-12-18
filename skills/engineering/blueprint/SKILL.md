@@ -48,7 +48,11 @@ If the user asks to commit the blueprint, refuse and remind: `.scratch/` is loca
 
 **Done when:** every scenario is explicit, every implementation step cites files + methods, and standards are named.
 
+When a step depends on version-sensitive platform or library behavior, identify the version in the project's configuration. Cite the applicable official API, compatibility, or migration page beside the step. Flag behavior you could not verify.
+
 ### 6. Present
+
+For a decision with costly failure modes, such as a breaking migration, get a fresh review if the harness supports it. Give the reviewer only the relevant artifact, its contract, and the evidence needed to test it. Ask for concrete counterexamples or violated requirements. Check findings against the artifact before revising. Use one focused recheck if needed and surface unresolved findings with the plan.
 
 Show the plan. Iterate on feedback. When the user accepts, stop. Next session: `/implement` against this blueprint; QA runs Edge + Failure end to end.
 

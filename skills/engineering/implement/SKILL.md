@@ -8,6 +8,8 @@ Implement the work described by the user in the spec or tickets.
 
 Use /tdd where possible, at pre-agreed seams.
 
+When a change depends on version-sensitive library or platform behavior, confirm the installed version and applicable official documentation. Cite the source for consequential choices in the handoff and flag behavior you could not confirm.
+
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
 Once done, use /code-review to review the work.

@@ -51,6 +51,16 @@ for DEST in "${DESTS[@]}"; do
     src="${srcs[$i]}"
     target="$DEST/$name"
 
+    case "$name" in
+      ship|a11y|webperf)
+        if [[ "$target" -ef "$src" ]]; then continue; fi
+        if [[ -L "$target" ]] || { [[ -e "$target" ]] && ! grep -Fq '<!-- PhoenixTW managed command -->' "$target/SKILL.md"; }; then
+          echo "Preserved existing command: $target" >&2
+          continue
+        fi
+        ;;
+    esac
+
     if [ -e "$target" ] && [ ! -L "$target" ]; then
       rm -rf "$target"
     fi
@@ -59,3 +69,6 @@ for DEST in "${DESTS[@]}"; do
     echo "linked $name -> $src ($DEST)"
   done
 done
+
+bash "$REPO/scripts/install-agents.sh" claude "$HOME/.claude/agents" link
+bash "$REPO/scripts/install-agents.sh" codex "$HOME/.codex/agents" link

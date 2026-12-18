@@ -289,13 +289,13 @@ Every deployment needs a rollback plan before it happens:
 - Database rollback: < 15 minutes
 ```
 
-## See Also
+## Release Decision
 
-- For the project-wide Definition of Done that every change must clear before this checklist, see `../../references/definition-of-done.md`
-- For security pre-launch checks, see `../../references/security-checklist.md`
-- For performance pre-launch checklist, see `../../references/performance-checklist.md`
-- For accessibility verification before launch, see `../../references/accessibility-checklist.md`
-- For the alerting rules and SLO-tied thresholds, see `observability-and-instrumentation`
+Give one recommendation of **GO**, **HOLD**, or **NO-GO**. A GO requires current evidence for the applicable checks and a usable rollback path. Use HOLD when required evidence is missing and NO-GO for confirmed blockers. For a consequential release, independent reviewers can cover code and spec fit, security, and test evidence against the same revision. The release owner checks and merges their findings.
+
+Record the revision, blockers or missing evidence, accepted risks and owners, initial rollout scope, and rollback trigger, observation window, owner, and recovery checks.
+
+For a user-facing release that needs an accessibility audit, use `accessibility-engineering`.
 
 ## Common Rationalizations
 

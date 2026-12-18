@@ -164,6 +164,18 @@ copy_skill() {
 
   # Create destination directory
   local dest_skill_dir="$dest_dir/skills/$skill_name"
+  case "$skill_name" in
+    ship|a11y|webperf)
+      if [[ "$dest_skill_dir" -ef "$skill_path" ]]; then
+        log_success "Already installed: $skill_name"
+        return 0
+      fi
+      if [[ -L "$dest_skill_dir" ]] || { [[ -e "$dest_skill_dir" ]] && ! grep -Fq '<!-- PhoenixTW managed command -->' "$dest_skill_dir/SKILL.md"; }; then
+        log_warn "Preserved existing command: $dest_skill_dir"
+        return 1
+      fi
+      ;;
+  esac
   mkdir -p "$dest_skill_dir" || return 1
   cp -R "$skill_path/." "$dest_skill_dir/" || return 1
   log_success "Installed: $skill_name"
@@ -356,6 +368,31 @@ main() {
     exit 0
   fi
 
+  # Include the workflow behind each selected audit command.
+  local dependencies=()
+  local dependency
+  for skill in "${skills_to_install[@]}"; do
+    IFS=':' read -r category skill_name skill_path <<< "$skill"
+    case "$skill_name" in
+      ship) dependency=shipping-and-launch ;;
+      a11y) dependency=accessibility-engineering ;;
+      webperf) dependency=performance-optimization ;;
+      *) continue ;;
+    esac
+    for candidate in "${skills[@]}"; do
+      [[ "$candidate" == *":$dependency:"* ]] || continue
+      if [[ " ${skills_to_install[*]} ${dependencies[*]:-} " != *" $candidate "* ]]; then
+        if [[ -f "$dest_dir/skills/$dependency/SKILL.md" ]]; then
+          log_info "Using installed dependency: $dependency"
+        else
+          dependencies+=("$candidate")
+        fi
+      fi
+      break
+    done
+  done
+  skills_to_install=( ${dependencies[@]+"${dependencies[@]}"} "${skills_to_install[@]}" )
+
   echo ""
   log_info "Installing ${#skills_to_install[@]} skill(s)..."
   echo ""
@@ -363,16 +400,40 @@ main() {
   # Install each skill
   local installed=0
   local failed=0
+  local role_names=()
 
   for skill in "${skills_to_install[@]}"; do
     IFS=':' read -r category skill_name skill_path <<< "$skill"
 
     if copy_skill "$skill_path" "$dest_dir"; then
       ((installed+=1))
+      case "$skill_name" in
+        ship) role_names+=(phoenix-code-reviewer phoenix-security-auditor phoenix-test-engineer) ;;
+        a11y) role_names+=(phoenix-accessibility-auditor) ;;
+        webperf) role_names+=(phoenix-web-performance-auditor) ;;
+      esac
     else
       ((failed+=1))
     fi
   done
+
+  if [[ -n "${role_names[*]:-}" ]]; then
+    local source_root="${SKILLS_DIR%/}/.."
+    if check_in_repo; then source_root="."; fi
+    local provider="" agent_dir=""
+    case "$(basename "$dest_dir")" in
+      .claude) provider=claude; agent_dir="$dest_dir/agents" ;;
+      .agents) provider=codex; agent_dir="$(dirname "$dest_dir")/.codex/agents" ;;
+      .codex) provider=codex; agent_dir="$dest_dir/agents" ;;
+    esac
+    if [[ -n "$provider" ]]; then
+      if ! bash "$source_root/scripts/install-agents.sh" "$provider" "$agent_dir" copy "${role_names[@]}"; then
+        log_warn "Some specialist agents could not be installed. The commands can run inline."
+      fi
+    else
+      log_info "This destination uses the inline audit workflows."
+    fi
+  fi
 
   echo ""
   log_success "Installation complete!"

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Web Performance Audit"
+  short_description: "Review web performance measurements and bottlenecks"
+policy:
+  allow_implicit_invocation: false

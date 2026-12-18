@@ -1,0 +1,5 @@
+interface:
+  display_name: "Accessibility Audit"
+  short_description: "Review accessibility evidence and remediation"
+policy:
+  allow_implicit_invocation: false

@@ -1,11 +1,13 @@
 ---
 name: diagnosing-bugs
-description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
+description: Diagnose a failure or performance regression, isolate the cause, and show how to confirm the fix. Use when asked what broke or why behavior changed, including when the diff, error, or code is pasted inline.
 ---
 
 # Diagnosing Bugs
 
 A discipline for hard bugs. Skip phases only when explicitly justified.
+
+For a pasted excerpt with no execution environment, give the smallest concrete reproduction with its input, expected result, and predicted result from the excerpt. For self-contained code, use a direct assertion that can run alongside the snippet with the language runtime alone. For project code, state the prerequisites and use the project's documented test command when known. Label predicted results as unrun.
 
 When exploring the codebase, read `CONTEXT.md` (if it exists) to get a clear mental model of the relevant modules, and check ADRs in the area you're touching.
 

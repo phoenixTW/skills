@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ship"
+  short_description: "Release readiness and rollback planning"
+policy:
+  allow_implicit_invocation: false

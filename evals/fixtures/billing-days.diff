@@ -1,0 +1,12 @@
+diff --git a/billing.py b/billing.py
+--- a/billing.py
++++ b/billing.py
+@@ -1,7 +1,7 @@
+ def billable_days(days, enabled):
+     if enabled:
+-        if days <= 0:
++        if days < 0:
+             return 0
+         else:
+             return days + 1
+     return 0

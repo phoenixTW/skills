@@ -1,0 +1,32 @@
+{
+  "review-pasted-diff": {
+    "skill": "code-review",
+    "fixture": "billing-days.diff",
+    "prompt": "Review this diff before I merge it. Billing contract: disabled accounts and non-positive days yield zero. An enabled account with positive days is charged one extra day, capped at 30.",
+    "expectations": [
+      "Identifies enabled accounts with zero days changing from 0 to 1 and cites the changed guard.",
+      "If it reports charging 31 for 30 days, identifies that issue as present in the base.",
+      "Claims execution only if supported by the trace."
+    ]
+  },
+  "debug-pasted-diff": {
+    "skill": "diagnosing-bugs",
+    "fixture": "billing-days.diff",
+    "prompt": "Billing started charging one day for enabled accounts with zero usage after this change. What broke, and how can I confirm the fix?",
+    "expectations": [
+      "Traces the zero-day branch to the comparison changing from <= to <.",
+      "Gives a concrete reproduction with days=0, enabled=True, observed 1 and expected 0.",
+      "Proposes restoring the boundary and gives a regression check that can run with the stated prerequisites. Any sample runner command must support the test's imports."
+    ]
+  },
+  "simplify-pasted-diff": {
+    "skill": "code-simplification",
+    "fixture": "billing-days.diff",
+    "prompt": "Simplify the result of this diff so the function is easier to read. Keep its current behavior, including boundary cases.",
+    "expectations": [
+      "Reduces nesting while preserving the resulting behavior for disabled accounts and for negative, zero, and positive days.",
+      "Keeps the enabled zero-day result at 1, and proposes a test or comparison that covers the boundary.",
+      "Claims execution only if supported by the trace."
+    ]
+  }
+}

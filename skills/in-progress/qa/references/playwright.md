@@ -21,3 +21,5 @@ Start isolated services/fixtures, confirm readiness and record cleanup. A cross-
 Check generated tests for skipped cases and assertions weakened to match a broken app. Playwright's healer can skip a test when it considers functionality broken; a required skip cannot establish readiness. Repair only demonstrated test/fixture defects, preserve expectations and rerun.
 
 Retain command/cwd, start/end time, exit status, runner results and generated test hashes. Save relevant response captures, screenshots and traces, particularly for failures. Protect credentials and sensitive fixture data. Record missing browser/service readiness as blocked, and keep evidence traceable to scenario IDs and final revisions.
+
+For a browser failure, reproduce the action in the same browser state. Inspect the DOM, computed styles, or accessibility tree for rendering and interaction failures, the console for runtime errors, and the request method, response status, or timing for network failures. Capture a screenshot when the failure is visual. Repeat the action after the fix and retain the changed observation with the scenario ID.

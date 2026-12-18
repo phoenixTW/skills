@@ -1,20 +1,22 @@
 ---
 name: code-review
-description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
+description: "Review a diff for regressions, coding standards, and spec fit. Use when asked to review a PR, branch, work-in-progress change, or pasted diff, including a quick pre-merge review."
 ---
 
-Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
+Two-axis review of a pasted diff or a diff against a repository baseline:
 
 - **Standards**: does the code conform to this repo's documented coding standards?
 - **Spec**: does the code faithfully implement the originating issue / spec?
 
-Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings.
+Run the axes independently and report their findings side by side.
 
-The issue tracker should have been provided to you. If `docs/agents/issue-tracker.md` is missing, tell the user to run `/setup-matt-pocock-skills`.
+Use the configured issue tracker when resolving an issue reference. For repo setup, see `/setup-phoenixtw-skills`.
 
 ## Process
 
 ### 1. Pin the fixed point
+
+For a pasted diff, use its before and after hunks as the review scope and continue to the spec source. Use a baseline ref for a review of repository history.
 
 Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, ask for it.
 
@@ -23,6 +25,8 @@ Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so th
 Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
 
 ### 2. Identify the spec source
+
+For a pasted diff, use any stated contract and report unavailable spec checks directly.
 
 Look for the originating spec, in this order:
 
@@ -33,7 +37,9 @@ Look for the originating spec, in this order:
 
 ### 3. Identify the standards sources
 
-Anything in the repo that documents how code should be written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`.
+Collect the project's documented conventions and quality thresholds, such as `CODING_STANDARDS.md`, `CONTRIBUTING.md`, or `CONSTRAINTS.md` when present.
+
+Check the diff for newly skipped tests, weaker assertions, new checker suppressions, lowered thresholds, and removed CI checks. Compare with the base and cite the changed check and affected behavior. Use a comparable measured baseline for metrics without a threshold. Record unavailable measurements as gaps. Use `/correct` when the same failure recurs.
 
 On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:
 
@@ -56,6 +62,8 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
 ### 4. Spawn both sub-agents in parallel
+
+Use independent reviewers where available. Otherwise apply both briefs in the main session and state how the review ran. Give each new defect a changed location, trigger, and consequence. Label behavior that also fails at the base as pre-existing and state any verification limits.
 
 **Standards sub-agent prompt** should include:
 

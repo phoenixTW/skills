@@ -41,6 +41,8 @@ Read [test-generation.md](references/test-generation.md) and select tools using 
 
 Establish each scenario's Setup, perform its Action and assert its Expected outcomes. Run the mapped unit/integration suites and affected regressions. Verify final async state and cross-service effects where required. Save commands, working directories, exit statuses, observations and evidence. Repair demonstrably broken test artifacts without weakening expectations, record the repair and rerun affected checks.
 
+When the blueprint calls for an accessibility audit, use `accessibility-engineering` for manual and automated evidence. Record the results against the applicable scenario IDs.
+
 **Done when:** every required scenario and applicable check has a current result with evidence or a reason it remains blocked, skipped or unproven.
 
 ### 5. Explore within the bound

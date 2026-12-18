@@ -20,6 +20,11 @@ Reachable only when you type them.
 - **[to-tickets](./to-tickets/SKILL.md)**: Break any plan, spec, or conversation into tracer-bullet tickets with blocking edges.
 - **[blueprint](./blueprint/SKILL.md)**: Turn a ticket or requirement into a detailed, plan-only implementation blueprint (never commit) for a fresh `/implement` session.
 - **[implement](./implement/SKILL.md)**: Build the work described by a spec or set of tickets, driving `/tdd` at pre-agreed seams and closing with `/code-review`.
+- **[ship](./ship/SKILL.md)**: Assess release readiness through independent specialist reviews and a rollback plan.
+- **[a11y](./a11y/SKILL.md)**: Audit web accessibility with evidence and report remediation.
+- **[webperf](./webperf/SKILL.md)**: Audit web performance and distinguish measured bottlenecks from potential issues.
+- **[implement-spec](./implement-spec/SKILL.md)**: Implement a whole spec on one integration branch using the ticket dependency graph.
+- **[retro](./retro/SKILL.md)**: Design notes for reviewing how to improve an agent's working environment after a session.
 - **[triage](./triage/SKILL.md)**: Move issues through a state machine of triage roles.
 - **[wayfinder](./wayfinder/SKILL.md)**: Plan a huge chunk of work as a shared map of decision tickets, resolved one at a time.
 - **[zoom-out](./zoom-out/SKILL.md)**: Zoom out for a higher-level map of modules and callers in an unfamiliar area.
@@ -39,6 +44,7 @@ Model- or user-reachable (rich trigger phrasing so the model can reach for them)
 - **[context-engineering](./context-engineering/SKILL.md)**: Curate what the agent sees: rules files, specs, source, error output, and context budget. Adapted from Addy Osmani's agent-skills.
 - **[codebase-design](./codebase-design/SKILL.md)**: Shared discipline and vocabulary for designing deep modules.
 - **[code-review](./code-review/SKILL.md)**: Two-axis review of the diff since a fixed point: Standards and Spec.
+- **[pr](./pr/SKILL.md)**: Write PR bodies with a summary from the primary source and before-and-after evidence.
 - **[github-review](./github-review/SKILL.md)**: Review a GitHub PR on your behalf and post only critical findings as inline comments (draft first, post on approval).
 - **[rebase](./rebase/SKILL.md)**: Rebase the current branch onto `origin/<base>` (usually `main`), then force-with-lease push.
 - **[resolving-merge-conflicts](./resolving-merge-conflicts/SKILL.md)**: Resolve an in-progress git merge or rebase conflict hunk by hunk.

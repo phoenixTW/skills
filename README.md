@@ -14,6 +14,10 @@ A large part of this hub is copied from Matt Pocock's [skills](https://github.co
 
 `context-engineering` is copied from Addy Osmani's [agent-skills](https://github.com/addyosmani/agent-skills) (MIT, Copyright (c) 2025 Addy Osmani).
 
+`accessibility-engineering` and the skill eval approach are adapted from the same collection.
+
+The `/ship`, `/a11y`, and `/webperf` command patterns and specialist [agents](agents/README.md) are adapted from Addy Osmani's collection as well.
+
 Ayoub Ghriss authored [i-have-adhd](https://github.com/ayghri/i-have-adhd). See the [local copy's upstream reference](skills/productivity/i-have-adhd/UPSTREAM.md) for the source revision and license.
 
 Phoenix-authored skills in this hub include (among others) `delegate`, `caveman`, `coding-standards`, `blueprint`, `create-worktree`, `drop-worktree`, `zoom-out`, and `setup-phoenixtw-skills`.
@@ -50,6 +54,12 @@ Maintainers linking promoted skills into local harness dirs:
 ```bash
 bash scripts/link-skills.sh
 ```
+
+Run `python3 scripts/skill_evals.py check` to validate the skill catalog and eval inputs. See the [eval guide](evals/README.md) for routing and behavior checks.
+
+### Specialist reviews
+
+Use `/ship`, `/a11y`, or `/webperf` in Claude Code, or invoke the matching skill in Codex (for example, `$ship`). Selecting one of these commands in `install.sh` includes its underlying workflow and installs its specialist agents for Claude Code or Codex. Other skill-compatible harnesses can run the audit inline. See the [agent catalog](agents/README.md) for the roles and maintenance instructions.
 
 ## Buckets
 
