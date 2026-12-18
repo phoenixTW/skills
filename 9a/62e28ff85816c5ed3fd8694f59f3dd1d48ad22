@@ -1,0 +1,31 @@
+README.md
+  s_dbd120d71fd150::t_518b0a94f729b4 31,33,35-37,40,43,45,47,49,51-80,95,97,99,101,104-105,110,113-114,121-123,126,129,132-142
+  s_dbd120d71fd150::t_7aa93bd3396280 106-107,115-116,119
+  s_dbd120d71fd150::t_088b74f406374f 120
+.claude-plugin/marketplace.json
+  s_dbd120d71fd150::t_70b4a5a90efab4 10
+.claude-plugin/plugin.json
+  s_dbd120d71fd150::t_04efe194b23c87 3
+.codex-plugin/plugin.json
+  s_dbd120d71fd150::t_8f5852506c3a54 3
+install.sh
+  s_dbd120d71fd150::t_adbfc8525aadd1 7
+package.json
+  s_dbd120d71fd150::t_ecc8309d41143d 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a62e28ff85816c5ed3fd8694f59f3dd1d48ad22",
+  "prompts": {},
+  "sessions": {
+    "s_dbd120d71fd150": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285c9-5b92-7941-9453-1bb793966eae",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
