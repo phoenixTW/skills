@@ -1,0 +1,122 @@
+scripts/skill_evals.py
+  s_dbd120d71fd150::t_b0a98bb9cf9aed 126,128-129
+  s_dbd120d71fd150::t_2efbcab66078ec 60-62,64-69,75-77,79
+  s_dbd120d71fd150::t_050010e775e3e4 1-36,41-47,49-59,63,70-74,78,80-125,127,130-178
+  s_dbd120d71fd150::t_4e6d1e54afe5d5 37-40,48
+skills/engineering/a11y/agents/openai.yaml
+  s_dbd120d71fd150::t_ee7b6c08754fcd 1-5
+skills/in-progress/qa/SKILL.md
+  s_dbd120d71fd150::t_2efbcab66078ec 44-45
+agents/phoenix-web-performance-auditor.md
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-11
+skills/engineering/webperf/agents/openai.yaml
+  s_dbd120d71fd150::t_ee7b6c08754fcd 1-5
+skills/engineering/code-review/SKILL.md
+  s_dbd120d71fd150::t_e9064f310737b2 11,40
+  s_dbd120d71fd150::t_410bfbbb3d3dac 3,13,19-20,42,66
+  s_dbd120d71fd150::t_2efbcab66078ec 6,29-30
+  s_dbd120d71fd150::t_a3f48c566a1973 41
+  s_dbd120d71fd150::t_7eaa0630bccf31 67
+skills/engineering/ship/SKILL.md
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-8,13-14
+  s_dbd120d71fd150::t_189a13812d9741 9-10
+  s_dbd120d71fd150::t_823f57aeac77bf 11-12
+skills/in-progress/shipping-and-launch/SKILL.md
+  s_dbd120d71fd150::t_410bfbbb3d3dac 292,294-298
+evals/README.md
+  s_dbd120d71fd150::t_e9064f310737b2 1-28
+evals/cases.json
+  s_dbd120d71fd150::t_050010e775e3e4 1-18,20-32
+  s_dbd120d71fd150::t_a8c174974ad234 19
+.github/workflows/skills.yml
+  s_dbd120d71fd150::t_189a13812d9741 16
+  s_dbd120d71fd150::t_e9064f310737b2 1-15
+  s_dbd120d71fd150::t_e38a82cbaa916c 17
+skills/engineering/webperf/SKILL.md
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-8,11-13
+  s_dbd120d71fd150::t_189a13812d9741 9-10
+agents/codex/phoenix-code-reviewer.toml
+  s_dbd120d71fd150::t_3682f156b48ebc 1-11
+agents/codex/phoenix-accessibility-auditor.toml
+  s_dbd120d71fd150::t_3682f156b48ebc 1-11
+agents/phoenix-test-engineer.md
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-11
+scripts/install-agents.sh
+  s_dbd120d71fd150::t_189a13812d9741 1-58
+skills/in-progress/accessibility-engineering/SKILL.md
+  s_dbd120d71fd150::t_d1585fb264e4e1 1-13
+scripts/link-skills.sh
+  s_dbd120d71fd150::t_33a96e82415d33 54-63,72-74
+scripts/sync-agents.py
+  s_dbd120d71fd150::t_189a13812d9741 1-56
+skills/engineering/diagnosing-bugs/SKILL.md
+  s_dbd120d71fd150::t_410bfbbb3d3dac 3
+  s_dbd120d71fd150::t_2a3b158ff96c78 10
+  s_dbd120d71fd150::t_a8c174974ad234 11
+skills/engineering/README.md
+  s_dbd120d71fd150::t_b0a98bb9cf9aed 26-27,47
+  s_dbd120d71fd150::t_33a96e82415d33 23-25
+skills/engineering/ship/agents/openai.yaml
+  s_dbd120d71fd150::t_ee7b6c08754fcd 1-5
+skills/engineering/blueprint/SKILL.md
+  s_dbd120d71fd150::t_410bfbbb3d3dac 51-52,55
+  s_dbd120d71fd150::t_50b2fb1fdcf907 56
+agents/codex/phoenix-web-performance-auditor.toml
+  s_dbd120d71fd150::t_3682f156b48ebc 1-11
+skills/in-progress/accessibility-engineering/LICENSE
+  s_dbd120d71fd150::t_d1585fb264e4e1 1-21
+agents/LICENSE
+  s_dbd120d71fd150::t_3682f156b48ebc 1-21
+install.sh
+  s_dbd120d71fd150::t_33a96e82415d33 167-178,371-384,390-395,403,410-414,420-436
+  s_dbd120d71fd150::t_d668d5681fa591 385-389
+  s_dbd120d71fd150::t_f27ef3d18a72a9 437
+skills/in-progress/code-simplification/SKILL.md
+  s_dbd120d71fd150::t_b0a98bb9cf9aed 330-331
+  s_dbd120d71fd150::t_410bfbbb3d3dac 3
+agents/phoenix-security-auditor.md
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-11
+agents/phoenix-accessibility-auditor.md
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-11
+skills/in-progress/README.md
+  s_dbd120d71fd150::t_d1585fb264e4e1 17
+agents/codex/phoenix-security-auditor.toml
+  s_dbd120d71fd150::t_3682f156b48ebc 1-11
+agents/codex/phoenix-test-engineer.toml
+  s_dbd120d71fd150::t_3682f156b48ebc 1-11
+skills/engineering/a11y/SKILL.md
+  s_dbd120d71fd150::t_189a13812d9741 9-10
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-8,11-13
+skills/engineering/implement/SKILL.md
+  s_dbd120d71fd150::t_410bfbbb3d3dac 11-12
+agents/README.md
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-15
+scripts/test-audit-install.py
+  s_dbd120d71fd150::t_e38a82cbaa916c 1-76
+evals/fixtures/billing-days.diff
+  s_dbd120d71fd150::t_050010e775e3e4 1-12
+skills/in-progress/qa/references/playwright.md
+  s_dbd120d71fd150::t_410bfbbb3d3dac 24-25
+agents/phoenix-code-reviewer.md
+  s_dbd120d71fd150::t_749b7d87ded3b4 1-11
+README.md
+  s_dbd120d71fd150::t_d1585fb264e4e1 17-18,58
+  s_dbd120d71fd150::t_33a96e82415d33 19-20,59-62
+  s_dbd120d71fd150::t_2761ca118c12fa 63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c58c59419056d0c3a4dcaa9547fb9cb9071840df",
+  "prompts": {},
+  "sessions": {
+    "s_dbd120d71fd150": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285c9-5b92-7941-9453-1bb793966eae",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
