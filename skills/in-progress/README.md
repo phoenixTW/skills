@@ -4,6 +4,12 @@ Beta. These skills are public on purpose: try them and tell me what breaks. They
 
 Included in the unified installer, native marketplace plugins, and `scripts/link-skills.sh`. See the [installation guide](../../README.md#installation).
 
+- **[create-verification-skill](./create-verification-skill/SKILL.md)** — Generate and prove a project-local application verification skill and feature map. Adapted from PStack. User-invoked.
+- **[maintain-verification-skill](./maintain-verification-skill/SKILL.md)** — Reconcile verification instructions and run every mapped feature against the live app. Adapted from PStack. User-invoked.
+- **[arena](./arena/SKILL.md)** — Run independent candidates against the same task, judge, synthesize and verify the best result. Adapted from PStack. User-invoked.
+- **[show-me-your-work](./show-me-your-work/SKILL.md)** — Keep an append-only, evidence-linked decision log for long-running work. Adapted from PStack. User-invoked.
+- **[no-prose](./no-prose/SKILL.md)** — Replace enforceable agent instructions with checks and use blinded ablation for surviving prose. Adapted from PStack. User-invoked.
+- **[incident-response](./incident-response/SKILL.md)** — Investigate one incident, prepare a verified product fix and write a linked wiki postmortem. Provider-neutral automation contract inspired by Benny. User-invoked.
 - **[blast-radius](./blast-radius/SKILL.md)**: Trace breakage beyond the diff, prove safety facts, fix clear bugs, and assess readiness before a PR or merge. Adapted from PStack. User-invoked.
 - **[unslop](./unslop/SKILL.md)**: Remove AI writing patterns from drafts and final reports while preserving meaning and evidence. Adapted from PStack. Model-invoked.
 - **[loop-me](./loop-me/SKILL.md)**: Grill yourself into implementable workflow specs over multiple sessions, using the current directory as a stateful workspace. User-invoked.

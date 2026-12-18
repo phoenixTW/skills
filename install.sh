@@ -371,27 +371,32 @@ install_selection() {
   local dest_dir="$1" provider="$2"
   shift 2
   local skills_to_install=("$@")
-  # Include the workflow behind each selected audit command.
-  local dependencies=()
+  # Include the workflows behind selected composed commands.
+  local dependencies=() required_dependencies=()
   local dependency skill category skill_name skill_path candidate
   for skill in "${skills_to_install[@]}"; do
     IFS=':' read -r category skill_name skill_path <<< "$skill"
     case "$skill_name" in
-      ship) dependency=shipping-and-launch ;;
-      a11y) dependency=accessibility-engineering ;;
-      webperf) dependency=performance-optimization ;;
+      ship) required_dependencies=(shipping-and-launch) ;;
+      a11y) required_dependencies=(accessibility-engineering) ;;
+      webperf) required_dependencies=(performance-optimization) ;;
+      incident-response) required_dependencies=(triage diagnosing-bugs tdd codebase-design coding-standards code-review blast-radius correct pr show-me-your-work unslop) ;;
+      show-me-your-work) required_dependencies=(unslop) ;;
+      no-prose) required_dependencies=(correct) ;;
       *) continue ;;
     esac
-    for candidate in "${skills[@]}"; do
-      [[ "$candidate" == *":$dependency:"* ]] || continue
-      if [[ " ${skills_to_install[*]} ${dependencies[*]:-} " != *" $candidate "* ]]; then
-        if [[ -f "$dest_dir/skills/$dependency/SKILL.md" ]]; then
-          log_info "Using installed dependency: $dependency"
-        else
-          dependencies+=("$candidate")
+    for dependency in "${required_dependencies[@]}"; do
+      for candidate in "${skills[@]}"; do
+        [[ "$candidate" == *":$dependency:"* ]] || continue
+        if [[ " ${skills_to_install[*]} ${dependencies[*]:-} " != *" $candidate "* ]]; then
+          if [[ -f "$dest_dir/skills/$dependency/SKILL.md" ]]; then
+            log_info "Using installed dependency: $dependency"
+          else
+            dependencies+=("$candidate")
+          fi
         fi
-      fi
-      break
+        break
+      done
     done
   done
   skills_to_install=( ${dependencies[@]+"${dependencies[@]}"} "${skills_to_install[@]}" )

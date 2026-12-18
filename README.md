@@ -22,6 +22,8 @@ Ayoub Ghriss authored [i-have-adhd](https://github.com/ayghri/i-have-adhd). See 
 
 Phoenix-authored skills in this hub include (among others) `delegate`, `caveman`, `coding-standards`, `blueprint`, `create-worktree`, `drop-worktree`, `zoom-out`, and `setup-phoenixtw-skills`.
 
+The verification, arena, decision-log and prose-evaluation skills, and the incident response workflow, are adapted from Lauren Tan's [PStack](https://github.com/cursor/plugins/tree/67f6abcbeaa4b549c30f7fd7074424b3f747dcab/pstack) (MIT). Each adapted skill retains its upstream attribution and license.
+
 When you change a skill that originated upstream, treat upstream as the reference and keep attribution intact.
 
 ## Installation
@@ -242,6 +244,12 @@ See [Productivity Skills](skills/productivity/README.md). Highlights:
 - [In progress](skills/in-progress/README.md) - beta skills, linked locally.
 - [Misc](skills/misc/README.md) - rarely used; not installed.
 - [Deprecated](skills/deprecated/README.md) - retired Phoenix forks kept for reference only.
+
+## Incident automation
+
+The experimental [`incident-response`](skills/in-progress/incident-response/SKILL.md) command accepts a normalized incident and trusted project-local routing configuration. It uses the existing diagnosis, testing, review and blast-radius skills to prepare a verified product fix, plus a postmortem in a separately configured wiki repository. A monitoring integration or agent runner can supply the inputs using the [integration contract](skills/in-progress/incident-response/references/integration.md).
+
+Install just this command and its workflow dependencies with `--skill incident-response` in the unified installer. The integration contract includes fictional sample input and configuration. Actual repository routes, credentials, provider adapters and publication authorization belong in the runner deployment.
 
 ## Typical flow
 

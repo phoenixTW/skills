@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "services": {
+    "example-service": {
+      "sources": ["example-monitor"],
+      "product": { "repository": "example-org/example-service", "base_ref": "main" },
+      "wiki": { "repository": "example-org/example-wiki", "base_ref": "main", "directory": "postmortems" },
+      "publication": "local"
+    }
+  }
+}

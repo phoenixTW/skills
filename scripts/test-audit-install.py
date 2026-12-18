@@ -140,6 +140,19 @@ class AuditInstallTest(unittest.TestCase):
         _, result = self.run_cli("--all", "--agent", "unknown")
         self.assertNotEqual(result.returncode, 0)
 
+    def test_incident_command_installs_workflow(self):
+        home, result = self.run_cli("--skill", "incident-response", "--agent", "codex")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        skills = home / ".agents/skills"
+        self.assertEqual({p.name for p in skills.iterdir()}, {
+            "incident-response", "triage", "diagnosing-bugs", "tdd", "codebase-design",
+            "coding-standards", "code-review", "blast-radius", "correct", "pr",
+            "show-me-your-work", "unslop",
+        })
+        self.assertTrue((skills / "incident-response/scripts/prepare.py").is_file())
+        self.assertTrue((skills / "incident-response/references/postmortem-template.md").is_file())
+        self.assertTrue((skills / "show-me-your-work/scripts/log.sh").is_file())
+
     def test_interactive_harness_selection(self):
         home, result = self.run_cli("--skill", "ship", selection="1,9\n1,2,1\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
