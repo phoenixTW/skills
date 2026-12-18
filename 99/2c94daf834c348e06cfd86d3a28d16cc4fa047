@@ -1,0 +1,23 @@
+README.md
+  s_dbd120d71fd150::t_db2440f24a7efa 36-38,41,91,99,119,123
+agents/README.md
+  s_dbd120d71fd150::t_e3ef476d344de4 13-24
+skills/in-progress/README.md
+  s_dbd120d71fd150::t_97a158f49e71ff 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "992c94daf834c348e06cfd86d3a28d16cc4fa047",
+  "prompts": {},
+  "sessions": {
+    "s_dbd120d71fd150": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285c9-5b92-7941-9453-1bb793966eae",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
