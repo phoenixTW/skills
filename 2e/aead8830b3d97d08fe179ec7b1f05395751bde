@@ -1,0 +1,29 @@
+.claude-plugin/marketplace.json
+  s_dbd120d71fd150::t_dce9ea031e84e9 10
+.claude-plugin/plugin.json
+  s_dbd120d71fd150::t_dce9ea031e84e9 3
+package.json
+  s_dbd120d71fd150::t_dce9ea031e84e9 3
+README.md
+  s_dbd120d71fd150::t_37cb89aaf9152e 33-35,38,42-50,79-87
+.codex-plugin/plugin.json
+  s_dbd120d71fd150::t_dce9ea031e84e9 3
+install.sh
+  s_dbd120d71fd150::t_dce9ea031e84e9 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2eaead8830b3d97d08fe179ec7b1f05395751bde",
+  "prompts": {},
+  "sessions": {
+    "s_dbd120d71fd150": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285c9-5b92-7941-9453-1bb793966eae",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
