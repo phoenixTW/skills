@@ -1,0 +1,16 @@
+{
+  "name": "phoenix-skills",
+  "version": "1.1.0",
+  "description": "PhoenixTW engineering and productivity workflows, audit commands and specialist agents.",
+  "author": {"name": "PhoenixTW"},
+  "repository": "https://github.com/phoenixTW/skills",
+  "license": "MIT",
+  "skills": ["./skills/engineering", "./skills/productivity", "./skills/in-progress"],
+  "agents": [
+    "./agents/phoenix-code-reviewer.md",
+    "./agents/phoenix-security-auditor.md",
+    "./agents/phoenix-test-engineer.md",
+    "./agents/phoenix-accessibility-auditor.md",
+    "./agents/phoenix-web-performance-auditor.md"
+  ]
+}

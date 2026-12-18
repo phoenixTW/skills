@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Usage: install-agents.sh <claude|codex> <agents-directory> <copy|link> [agent names...]
+# Usage: install-agents.sh <claude|codex|grok|qwen|pi> <agents-directory> <copy|link> [agent names...]
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 provider="$1"
 destination="$2"
@@ -11,6 +11,7 @@ shift 3
 case "$provider" in
   claude) source_dir="$repo/agents"; extension=md ;;
   codex) source_dir="$repo/agents/codex"; extension=toml ;;
+  grok|qwen|pi) source_dir="$repo/agents/$provider"; extension=md ;;
   *) echo "Unknown agent provider: $provider" >&2; exit 1 ;;
 esac
 case "$mode" in

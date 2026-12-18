@@ -24,30 +24,81 @@ Phoenix-authored skills in this hub include (among others) `delegate`, `caveman`
 
 When you change a skill that originated upstream, treat upstream as the reference and keep attribution intact.
 
-## Quickstart
+## Installation
 
-1. Run the installer:
+### Unified CLI
 
-```bash
-bash install.sh
-```
+Install all active skills, the three audit commands and their specialist agents for any combination of supported harnesses.
 
-Or via npx:
+From GitHub (no npm account needed):
 
 ```bash
-npx phoenixtw-skills
+npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --all --agent claude-code --agent codex --agent grok-build --agent qwen-code --agent pi
 ```
 
-2. Pick the skills you want and which coding agents to install them on.
+Once the `phoenixtw-skills` package is published to npm, the same interface is available as:
 
-3. Run `/setup-phoenixtw-skills` once per target repo. It configures:
-   - Issue tracker (GitHub, GitLab, or local files)
-   - Triage label vocabulary
-   - Where documentation is saved
+```bash
+npx phoenixtw-skills --all --agent claude-code --agent codex
+```
 
-   Use `/setup-phoenixtw-skills` for this hub. `/setup-matt-pocock-skills` is included as a faithful upstream copy; do not run both in the same repo unless you know you need that.
+From an existing checkout:
 
-4. Done.
+```bash
+bash install.sh --all --agent claude-code --agent codex
+bash install.sh --skill ship --skill a11y --agent grok-build --agent qwen-code
+```
+
+Run `bash install.sh` without arguments for interactive selection. Selecting an audit command includes its workflow dependencies and specialist agents. Selecting Pi with an audit command also installs the [pi-subagents extension](https://github.com/nicobailon/pi-subagents) through Pi's package manager if it is missing. Pi must already be installed and on your PATH.
+
+| Harness | Skills directory | Specialist agents | Example invocation |
+| --- | --- | --- | --- |
+| Claude Code | `~/.claude/skills/` | `~/.claude/agents/` | `/ship` |
+| Codex | `~/.agents/skills/` | `~/.codex/agents/` | `$ship` |
+| Grok Build | `~/.grok/skills/` | `~/.grok/agents/` | `/skills ship` |
+| Qwen Code | `~/.qwen/skills/` | `~/.qwen/agents/` | `/ship` |
+| Pi | `~/.pi/agent/skills/` | `~/.pi/agent/agents/` | `/skill:ship` |
+
+Restart the harness after installation. Rerun the same command to update. The installer preserves conflicting custom audit commands and agent definitions and reports conflicts.
+
+### Native Claude Code plugin
+
+Inside Claude Code:
+
+```text
+/plugin marketplace add phoenixTW/skills
+/plugin install phoenix-skills@phoenix-skills
+```
+
+This installs the active skill catalog, all three audit commands and five named specialists as a single plugin. Invoke commands using `/phoenix-skills:ship`, `/phoenix-skills:a11y` or `/phoenix-skills:webperf`. Claude Code prefixes plugin agents with `phoenix-skills:`.
+
+From the terminal, use:
+
+```bash
+claude plugin marketplace add phoenixTW/skills
+claude plugin install phoenix-skills@phoenix-skills
+```
+
+### Native Codex plugin
+
+```bash
+codex plugin marketplace add phoenixTW/skills
+codex plugin add phoenix-skills@phoenix-skills
+```
+
+The plugin provides the same catalog and commands, including self-contained specialist role prompts. Select `phoenix-skills:ship` (or `a11y` / `webperf`) in the skill picker. Codex plugins currently load skills, but custom named TOML agents are discovered from user/project agent directories. Plugin-only installs can still delegate reviews using the role prompts supplied in each command. For named native agents, use the unified CLI installer.
+
+### Portable skills CLI
+
+```bash
+npx skills add phoenixTW/skills -g
+```
+
+This distributes Agent Skills, including the command skills and their portable specialist prompts. Select the underlying `shipping-and-launch`, `accessibility-engineering`, and `performance-optimization` workflows when selecting only the corresponding audit commands. Use the unified CLI for native specialist agent installation.
+
+### Configure a project
+
+Run the `setup-phoenixtw-skills` skill once per target repo. It configures the issue tracker, triage label vocabulary and documentation location. Use this hub's setup skill with this collection.
 
 Maintainers linking promoted skills into local harness dirs:
 
@@ -55,11 +106,7 @@ Maintainers linking promoted skills into local harness dirs:
 bash scripts/link-skills.sh
 ```
 
-Run `python3 scripts/skill_evals.py check` to validate the skill catalog and eval inputs. See the [eval guide](evals/README.md) for routing and behavior checks.
-
-### Specialist reviews
-
-Use `/ship`, `/a11y`, or `/webperf` in Claude Code, or invoke the matching skill in Codex (for example, `$ship`). Selecting one of these commands in `install.sh` includes its underlying workflow and installs its specialist agents for Claude Code or Codex. Other skill-compatible harnesses can run the audit inline. See the [agent catalog](agents/README.md) for the roles and maintenance instructions.
+Run `python3 scripts/skill_evals.py check` to validate the skill catalog and eval inputs. See the [eval guide](evals/README.md) for behavior checks and the [agent catalog](agents/README.md) for specialist roles and maintenance instructions.
 
 ## Buckets
 

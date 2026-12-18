@@ -1,13 +1,9 @@
 {
   "name": "phoenixtw-skills",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Agent skills for real engineering - not vibe coding",
   "bin": {
     "phoenixtw-skills": "./install.sh"
-  },
-  "scripts": {
-    "install": "bash install.sh",
-    "postinstall": "bash install.sh"
   },
   "repository": {
     "type": "git",
@@ -22,5 +18,15 @@
     "pi"
   ],
   "author": "PhoenixTW",
-  "license": "MIT"
+  "license": "MIT",
+  "files": [
+    "install.sh",
+    "scripts/install-agents.sh",
+    "agents/",
+    "skills/engineering/",
+    "skills/productivity/",
+    "skills/in-progress/",
+    "README.md",
+    "LICENSE"
+  ]
 }

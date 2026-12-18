@@ -1,0 +1,14 @@
+{
+  "name": "phoenix-skills",
+  "version": "1.1.0",
+  "description": "PhoenixTW engineering and productivity workflows and specialist audits.",
+  "author": {"name": "PhoenixTW"},
+  "repository": "https://github.com/phoenixTW/skills",
+  "license": "MIT",
+  "skills": ["./skills/engineering", "./skills/productivity", "./skills/in-progress"],
+  "interface": {
+    "displayName": "PhoenixTW Skills",
+    "shortDescription": "Engineering workflows and specialist audits",
+    "category": "Productivity"
+  }
+}

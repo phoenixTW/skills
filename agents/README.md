@@ -1,6 +1,6 @@
 # Specialist agents
 
-PhoenixTW adapts the specialist review pattern from [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills/tree/57d90c8/agents) (MIT). The Markdown files in this directory are the Claude Code definitions and the source for the Codex TOML adapters in `codex/`.
+PhoenixTW adapts the specialist review pattern from [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills/tree/57d90c8/agents) (MIT). The Markdown files in this directory are the Claude Code definitions and the source for the Codex, Grok Build, Qwen Code and Pi adapters in the matching subdirectories.
 
 | Agent | Role | Entry point |
 | --- | --- | --- |
@@ -10,6 +10,6 @@ PhoenixTW adapts the specialist review pattern from [Addy Osmani's agent-skills]
 | `phoenix-accessibility-auditor` | Accessibility evidence and user impact | `/a11y` |
 | `phoenix-web-performance-auditor` | Measured or potential web bottlenecks | `/webperf` |
 
-The command owns the workflow, collects runtime evidence with available tools and merges independent findings. Agents inspect source and artifacts and return read-only reports. Claude Code uses restricted source-reading tools and Codex uses read-only sandbox mode. The command can perform the review inline in other harnesses.
+The command owns the workflow, collects runtime evidence with available tools and merges independent findings. Agents inspect source and artifacts and return read-only reports. Claude Code, Grok Build, Qwen Code and Pi adapters restrict tools to source reading and search. Codex agents inherit the parent session permissions and their instructions require read-only review. Set the parent sandbox to read-only when enforcing that boundary. When named agents are unavailable, the commands carry generated role prompts for independent delegation or inline review.
 
-Run `python3 scripts/sync-agents.py` after editing an agent's Markdown definition. CI checks that the Codex adapters match the source.
+Run `python3 scripts/sync-agents.py` after editing an agent's Markdown definition. CI checks that every adapter and portable role prompt matches the source. Pi uses the pi-subagents extension.

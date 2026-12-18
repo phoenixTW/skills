@@ -4,10 +4,16 @@ set -euo pipefail
 # PhoenixTW Skills Installer
 # A flexible installer for AI coding agent skills
 
-VERSION="1.0.0"
-REPO="${REPO:-https://github.com/phoenixTW/skills}"
-REPO_DIR="${REPO_DIR:-$HOME/.phoenixtw-skills}"
-SKILLS_DIR="${SKILLS_DIR:-$REPO_DIR/skills}"
+VERSION="1.1.0"
+# Resolve npm's bin symlink and locate the bundled catalog independently of cwd.
+script_path="${BASH_SOURCE[0]}"
+while [[ -L "$script_path" ]]; do
+  script_dir="$(cd "$(dirname "$script_path")" && pwd)"
+  script_path="$(readlink "$script_path")"
+  [[ "$script_path" = /* ]] || script_path="$script_dir/$script_path"
+done
+SOURCE_ROOT="$(cd "$(dirname "$script_path")" && pwd)"
+SKILLS_DIR="${SKILLS_DIR:-$SOURCE_ROOT/skills}"
 
 # Colors
 RED='\033[0;31m'
@@ -44,44 +50,16 @@ print_header() {
 EOF
 }
 
-# Check if running in the repo
-check_in_repo() {
-  if [[ -d "skills" && -f "README.md" ]]; then
-    return 0
-  fi
-  return 1
-}
-
-# Discover available skills (skips deprecated/ and misc/; same policy as scripts/link-skills.sh)
+# Discover promoted and beta skills only.
 discover_skills() {
-  local skills=()
-  local root=""
-
-  if check_in_repo; then
-    root="skills"
-  elif [[ -d "$SKILLS_DIR" ]]; then
-    root="$SKILLS_DIR"
-  else
-    return 0
-  fi
-
-  while IFS= read -r -d '' skill_path; do
-    if [[ -f "$skill_path/SKILL.md" ]]; then
-      local skill_name
-      local category
-      skill_name=$(basename "$skill_path")
-      category=$(basename "$(dirname "$skill_path")")
-      case "$category" in
-        deprecated|misc) continue ;;
-      esac
-      skills+=("$category:$skill_name:$skill_path")
-    fi
-  done < <(find "$root" -mindepth 2 -maxdepth 2 -type d -print0)
-
-  # Sort skills
-  IFS=$'\n' sorted=($(sort <<<"${skills[*]}"))
-  unset IFS
-  printf '%s\n' "${sorted[@]}"
+  local skill_path category skill_name
+  for category in engineering productivity in-progress; do
+    for skill_path in "$SKILLS_DIR/$category"/*; do
+      [[ -f "$skill_path/SKILL.md" ]] || continue
+      skill_name="$(basename "$skill_path")"
+      printf '%s:%s:%s\n' "$category" "$skill_name" "$skill_path"
+    done
+  done
 }
 
 # Extract skill name from SKILL.md
@@ -143,7 +121,7 @@ get_agent_dirs() {
     dirs+=("$HOME/.claude")
   fi
   if [[ -d "$HOME/.pi" ]]; then
-    dirs+=("$HOME/.pi")
+    dirs+=("${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}")
   fi
   if [[ -d "$HOME/.cursor" ]]; then
     dirs+=("$HOME/.cursor")
@@ -152,7 +130,10 @@ get_agent_dirs() {
     dirs+=("$HOME/.agents")
   fi
 
-  printf '%s\n' "${dirs[@]}"
+  [[ ! -d "$HOME/.grok" ]] || dirs+=("$HOME/.grok")
+  [[ ! -d "$HOME/.qwen" ]] || dirs+=("$HOME/.qwen")
+
+  if [[ -n "${dirs[*]:-}" ]]; then printf '%s\n' "${dirs[@]}"; fi
 }
 
 # Copy skill to destination
@@ -160,22 +141,35 @@ copy_skill() {
   local skill_path="$1"
   local dest_dir="$2"
 
-  local skill_name=$(basename "$skill_path")
+  local skill_name
+  skill_name="$(basename "$skill_path")"
 
   # Create destination directory
   local dest_skill_dir="$dest_dir/skills/$skill_name"
+  if [[ "$dest_skill_dir" -ef "$skill_path" ]]; then
+    log_success "Already installed: $skill_name"
+    return 0
+  fi
   case "$skill_name" in
     ship|a11y|webperf)
-      if [[ "$dest_skill_dir" -ef "$skill_path" ]]; then
-        log_success "Already installed: $skill_name"
-        return 0
-      fi
-      if [[ -L "$dest_skill_dir" ]] || { [[ -e "$dest_skill_dir" ]] && ! grep -Fq '<!-- PhoenixTW managed command -->' "$dest_skill_dir/SKILL.md"; }; then
+      if [[ -e "$dest_skill_dir" || -L "$dest_skill_dir" ]] && ! grep -Fq '<!-- PhoenixTW managed command -->' "$dest_skill_dir/SKILL.md"; then
         log_warn "Preserved existing command: $dest_skill_dir"
         return 1
       fi
       ;;
   esac
+  if [[ -L "$dest_skill_dir" ]]; then
+    if diff -qr "$skill_path" "$dest_skill_dir" >/dev/null 2>&1; then
+      log_success "Already installed: $skill_name"
+      return 0
+    fi
+    # The skills CLI creates per-harness links to a shared installed copy.
+    local shared="$HOME/.agents/skills/$skill_name"
+    if [[ "$dest_skill_dir" == "$shared" || -L "$shared" || ! "$dest_skill_dir" -ef "$shared" ]]; then
+      log_warn "Preserved existing linked skill: $dest_skill_dir"
+      return 1
+    fi
+  fi
   mkdir -p "$dest_skill_dir" || return 1
   cp -R "$skill_path/." "$dest_skill_dir/" || return 1
   log_success "Installed: $skill_name"
@@ -273,7 +267,8 @@ main() {
   echo "Select destination directory:"
   echo ""
 
-  local agent_dirs=($(get_agent_dirs))
+  local agent_dirs=()
+  while IFS= read -r dir; do agent_dirs+=("$dir"); done < <(get_agent_dirs)
   local i=1
   for dir in ${agent_dirs[@]+"${agent_dirs[@]}"}; do
     echo "  $i) $dir"
@@ -290,7 +285,7 @@ main() {
     dest_dir="${agent_dirs[$((dest_choice-1))]}"
   elif [[ "$dest_choice" == "$i" ]]; then
     read -p "Enter custom path: " dest_dir
-    dest_dir=$(eval echo "$dest_dir") # Expand ~ and env vars
+    case "$dest_dir" in "~") dest_dir="$HOME" ;; "~/"*) dest_dir="$HOME/${dest_dir#\~/}" ;; esac
   else
     log_error "Invalid selection."
     exit 1
@@ -368,9 +363,17 @@ main() {
     exit 0
   fi
 
+  install_selection "$dest_dir" "" "${skills_to_install[@]}"
+}
+
+# Reuse the same selection, dependency and copy logic for CLI and menu installs.
+install_selection() {
+  local dest_dir="$1" provider="$2"
+  shift 2
+  local skills_to_install=("$@")
   # Include the workflow behind each selected audit command.
   local dependencies=()
-  local dependency
+  local dependency skill category skill_name skill_path candidate
   for skill in "${skills_to_install[@]}"; do
     IFS=':' read -r category skill_name skill_path <<< "$skill"
     case "$skill_name" in
@@ -418,17 +421,37 @@ main() {
   done
 
   if [[ -n "${role_names[*]:-}" ]]; then
-    local source_root="${SKILLS_DIR%/}/.."
-    if check_in_repo; then source_root="."; fi
-    local provider="" agent_dir=""
-    case "$(basename "$dest_dir")" in
-      .claude) provider=claude; agent_dir="$dest_dir/agents" ;;
-      .agents) provider=codex; agent_dir="$(dirname "$dest_dir")/.codex/agents" ;;
-      .codex) provider=codex; agent_dir="$dest_dir/agents" ;;
+    local agent_dir=""
+    if [[ -z "$provider" ]]; then
+      case "$(basename "$dest_dir")" in
+        .claude) provider=claude ;;
+        .agents|.codex) provider=codex ;;
+        .grok) provider=grok ;;
+        .qwen) provider=qwen ;;
+        agent) [[ "$(basename "$(dirname "$dest_dir")")" != .pi ]] || provider=pi ;;
+      esac
+    fi
+    case "$provider" in
+      claude|grok|qwen|pi) agent_dir="$dest_dir/agents" ;;
+      codex) agent_dir="$(dirname "$dest_dir")/.codex/agents"
+        [[ "$dest_dir" != "$HOME/.agents" ]] || agent_dir="${CODEX_HOME:-$HOME/.codex}/agents" ;;
     esac
     if [[ -n "$provider" ]]; then
-      if ! bash "$source_root/scripts/install-agents.sh" "$provider" "$agent_dir" copy "${role_names[@]}"; then
+      if ! bash "$SOURCE_ROOT/scripts/install-agents.sh" "$provider" "$agent_dir" copy "${role_names[@]}"; then
         log_warn "Some specialist agents could not be installed. The commands can run inline."
+        ((failed+=1))
+      fi
+      if [[ "$provider" == pi ]]; then
+        # Pi has no native custom subagents; install its documented extension.
+        if ! command -v pi >/dev/null 2>&1; then
+          log_warn "Install Pi and rerun to activate specialist agents (pi-subagents)."
+          ((failed+=1))
+        elif ! pi list | grep -E '^[[:space:]]+npm:pi-subagents(@[^[:space:]]+)?$' >/dev/null; then
+          if ! pi install npm:pi-subagents; then
+            log_warn "Pi subagent extension installation failed."
+            ((failed+=1))
+          fi
+        fi
       fi
     else
       log_info "This destination uses the inline audit workflows."
@@ -443,8 +466,76 @@ main() {
   fi
   echo ""
   log_info "Skills installed to: $dest_dir"
-  log_info "Run /setup-phoenixtw-skills in your agent to configure the skills."
+  log_info "Run the setup-phoenixtw-skills skill to configure each project."
+  [[ "$failed" -eq 0 || -z "${CLI_MODE:-}" ]]
 }
 
-# Run main
-main "$@"
+usage() {
+  cat <<'EOF'
+Usage: phoenixtw-skills [--all | --skill NAME ...] --agent HOST ...
+Hosts: claude-code, codex, grok-build (grokbuild), qwen-code, pi
+Without arguments, open the interactive installer.
+EOF
+}
+
+cli_main() {
+  local CLI_MODE=1 all=0
+  local hosts=() names=() skills=() selected=()
+  local host name skill dest failed=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help|-h) usage; return 0 ;;
+      --all) all=1; shift ;;
+      --skill|-s|--agent|-a)
+        if [[ $# -lt 2 || "$2" == -* ]]; then log_error "Missing value for $1"; return 1; fi
+        case "$1" in
+          --skill|-s) names+=("$2") ;;
+          --agent|-a)
+            case "$2" in
+              claude-code|claude) host=claude ;;
+              codex) host=codex ;;
+              grok-build|grokbuild|grok) host=grok ;;
+              qwen-code|qwen) host=qwen ;;
+              pi) host=pi ;;
+              *) log_error "Unsupported harness: $2"; return 1 ;;
+            esac
+            if [[ " ${hosts[*]:-} " != *" $host "* ]]; then hosts+=("$host"); fi
+            ;;
+        esac
+        shift 2 ;;
+      *) log_error "Unknown option: $1"; usage; return 1 ;;
+    esac
+  done
+  if [[ "${#hosts[@]}" -eq 0 || ( "$all" -eq 0 && "${#names[@]}" -eq 0 ) || ( "$all" -eq 1 && "${#names[@]}" -gt 0 ) ]]; then
+    usage; return 1
+  fi
+  while IFS= read -r skill; do skills+=("$skill"); done < <(discover_skills)
+  if [[ "$all" -eq 1 ]]; then
+    selected=("${skills[@]}")
+  else
+    for name in "${names[@]}"; do
+      local found=0
+      for skill in "${skills[@]}"; do
+        [[ "$skill" == *":$name:"* ]] || continue
+        found=1
+        if [[ " ${selected[*]:-} " != *" $skill "* ]]; then selected+=("$skill"); fi
+      done
+      if [[ "$found" -eq 0 ]]; then log_error "Unknown skill: $name"; return 1; fi
+    done
+  fi
+  if [[ "${#selected[@]}" -eq 0 ]]; then log_error "No skills found in $SKILLS_DIR"; return 1; fi
+  for host in "${hosts[@]}"; do
+    case "$host" in
+      claude) dest="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" ;;
+      codex) dest="$HOME/.agents" ;;
+      grok) dest="$HOME/.grok" ;;
+      qwen) dest="$HOME/.qwen" ;;
+      pi) dest="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}" ;;
+    esac
+    log_info "Installing for $host"
+    if ! install_selection "$dest" "$host" "${selected[@]}"; then failed=1; fi
+  done
+  return "$failed"
+}
+
+if [[ $# -eq 0 ]]; then main; else cli_main "$@"; fi

@@ -3,6 +3,8 @@
 
 import os
 import subprocess
+import shutil
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,7 +29,7 @@ class AuditInstallTest(unittest.TestCase):
 
     def install(self, host, selection):
         home = Path.home()
-        custom_option = 1 + sum((home / name).is_dir() for name in (".claude", ".pi", ".cursor"))
+        custom_option = 1 + sum((home / name).is_dir() for name in (".claude", ".pi", ".cursor", ".grok", ".qwen"))
         custom_option += int((home / ".codex").is_dir() or (home / ".agents").is_dir())
         destination = self.stage / host
         env = dict(os.environ, PATH=f"{self.stage}:{os.environ['PATH']}", PHOENIX_TEST_SELECTION=selection)
@@ -70,6 +72,106 @@ class AuditInstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         for path in (command, dependency, agent):
             self.assertEqual(path.read_text(encoding="utf-8"), "custom content\n")
+
+
+    def run_cli(self, *args, command=None):
+        home = self.stage / "home"
+        home.mkdir(exist_ok=True)
+        pi = self.stage / "pi"
+        pi.write_text(
+            '#!/usr/bin/env bash\n'
+            'if [[ "$1" == list ]]; then\n'
+            '  if [[ -f "$HOME/pi-installed" ]]; then echo "  npm:pi-subagents"; fi\n'
+            'elif [[ "$1 $2" == "install npm:pi-subagents" ]]; then\n'
+            '  echo installed >> "$HOME/pi-installed"\n'
+            'else exit 1; fi\n',
+            encoding="utf-8",
+        )
+        pi.chmod(0o755)
+        env = dict(os.environ, HOME=str(home), CODEX_HOME=str(home / ".codex"),
+                   PI_CODING_AGENT_DIR=str(home / ".pi/agent"),
+                   PATH=f"{self.stage}:{os.environ['PATH']}")
+        result = subprocess.run(
+            [*(command or ["bash", str(ROOT / "install.sh")]), *args],
+            cwd=self.stage, env=env, capture_output=True, text=True,
+        )
+        return home, result
+
+    def assert_all_harnesses(self, home):
+        expected = {
+            path.parent.name
+            for category in ("engineering", "productivity", "in-progress")
+            for path in (ROOT / "skills" / category).glob("*/SKILL.md")
+        }
+        for directory in (".claude", ".agents", ".grok", ".qwen", ".pi/agent"):
+            self.assertEqual({p.name for p in (home / directory / "skills").iterdir()}, expected)
+            self.assertTrue((home / directory / "skills/ship/references/phoenix-code-reviewer.md").is_file())
+        agents = {p.stem for p in (ROOT / "agents").glob("phoenix-*.md")}
+        for directory, extension, source in (
+            (".claude", "md", ROOT / "agents"),
+            (".codex", "toml", ROOT / "agents/codex"),
+            (".grok", "md", ROOT / "agents/grok"),
+            (".qwen", "md", ROOT / "agents/qwen"),
+            (".pi/agent", "md", ROOT / "agents/pi"),
+        ):
+            target = home / directory / "agents"
+            self.assertEqual({p.stem for p in target.glob(f"*.{extension}")}, agents)
+            for path in target.glob(f"*.{extension}"):
+                self.assertEqual(path.read_bytes(), (source / path.name).read_bytes())
+        self.assertEqual((home / "pi-installed").read_text(), "installed\n")
+
+    def test_multi_harness_install(self):
+        args = ("--all", "--agent", "claude-code", "--agent", "codex",
+                "--agent", "grokbuild", "--agent", "qwen-code", "--agent", "pi")
+        home, result = self.run_cli(*args)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_all_harnesses(home)
+        _, result = self.run_cli(*args)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_all_harnesses(home)
+
+    def test_selected_skills_and_invalid_arguments(self):
+        home, result = self.run_cli("--skill", "ship", "--agent", "grok-build", "--agent", "qwen-code")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for host in (".grok", ".qwen"):
+            self.assertEqual({p.name for p in (home / host / "skills").iterdir()}, {"ship", "shipping-and-launch"})
+            self.assertEqual(len(list((home / host / "agents").glob("*.md"))), 3)
+        _, result = self.run_cli("--all", "--agent", "unknown")
+        self.assertNotEqual(result.returncode, 0)
+
+
+    def test_marketplace_manifests_match_catalog(self):
+        load = lambda path: json.loads((ROOT / path).read_text())
+        package = load("package.json")
+        claude = load(".claude-plugin/plugin.json")
+        codex = load(".codex-plugin/plugin.json")
+        roots = ["./skills/engineering", "./skills/productivity", "./skills/in-progress"]
+        self.assertEqual(claude["skills"], roots)
+        self.assertEqual(codex["skills"], roots)
+        self.assertEqual(claude["version"], package["version"])
+        self.assertEqual(codex["version"], package["version"])
+        self.assertEqual(set(claude["agents"]), {"./" + str(path.relative_to(ROOT))
+                         for path in (ROOT / "agents").glob("phoenix-*.md")})
+        for path, manifest in ((".claude-plugin/marketplace.json", claude),
+                               (".agents/plugins/marketplace.json", codex)):
+            marketplace = load(path)
+            self.assertEqual(marketplace["name"], "phoenix-skills")
+            self.assertEqual(marketplace["plugins"][0]["name"], manifest["name"])
+
+    @unittest.skipUnless(shutil.which("npm") and shutil.which("npx"), "npm unavailable")
+    def test_npx_packaged_install(self):
+        packed = subprocess.run(
+            ["npm", "pack", "--json", "--pack-destination", str(self.stage)],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        archive = self.stage / json.loads(packed.stdout)[0]["filename"]
+        home, result = self.run_cli(
+            "--all", "--agent", "claude-code", "--agent", "codex", "--agent", "grok-build",
+            "--agent", "qwen-code", "--agent", "pi",
+            command=["npx", "--yes", "--offline", "--package", str(archive), "--", "phoenixtw-skills"],
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_all_harnesses(home)
 
 
 if __name__ == "__main__":
