@@ -4,7 +4,7 @@ set -euo pipefail
 # PhoenixTW Skills Installer
 # A flexible installer for AI coding agent skills
 
-VERSION="1.1.0"
+VERSION="1.1.1"
 # Resolve npm's bin symlink and locate the bundled catalog independently of cwd.
 script_path="${BASH_SOURCE[0]}"
 while [[ -L "$script_path" ]]; do
@@ -472,10 +472,55 @@ install_selection() {
 
 usage() {
   cat <<'EOF'
-Usage: phoenixtw-skills [--all | --skill NAME ...] --agent HOST ...
+Usage: phoenixtw-skills [--all | --skill NAME ...] [--agent HOST ...]
 Hosts: claude-code, codex, grok-build (grokbuild), qwen-code, pi
-Without arguments, open the interactive installer.
+Omit --agent to select one or more harnesses interactively.
+Defaults to installing all active skills, commands and specialist agents.
+Use --interactive for the custom-path and skill selection menu.
 EOF
+}
+
+select_hosts_interactive() {
+  local available=(claude codex grok qwen pi)
+  local input choice host invalid
+  local choices=()
+
+  echo "Select your agent(s)" >&2
+  echo "  1) Claude Code" >&2
+  echo "  2) Codex" >&2
+  echo "  3) Grok Build" >&2
+  echo "  4) Qwen Code" >&2
+  echo "  5) Pi" >&2
+  echo "  a) All agents" >&2
+  echo "  q) Cancel" >&2
+
+  while true; do
+    printf '\nEnter one or more choices (e.g. 1,2): ' >&2
+    if ! read -r input; then
+      log_error "No agent selection received. Pass --agent HOST for unattended installation." >&2
+      return 1
+    fi
+    case "$input" in
+      q|Q) return 0 ;;
+      a|A) hosts=("${available[@]}"); return 0 ;;
+    esac
+
+    hosts=()
+    invalid=0
+    # Accept either comma-separated or space-separated menu numbers.
+    IFS=' ,' read -ra choices <<< "$input"
+    for choice in ${choices[@]+"${choices[@]}"}; do
+      if [[ ! "$choice" =~ ^[1-5]$ ]]; then
+        invalid=1
+        break
+      fi
+      host="${available[$((choice-1))]}"
+      if [[ " ${hosts[*]:-} " != *" $host "* ]]; then hosts+=("$host"); fi
+    done
+    if [[ "$invalid" -eq 0 && -n "${hosts[*]:-}" ]]; then return 0; fi
+    hosts=()
+    log_warn "Invalid selection. Choose numbers 1-5, a for all, or q to cancel." >&2
+  done
 }
 
 cli_main() {
@@ -506,9 +551,10 @@ cli_main() {
       *) log_error "Unknown option: $1"; usage; return 1 ;;
     esac
   done
-  if [[ "${#hosts[@]}" -eq 0 || ( "$all" -eq 0 && "${#names[@]}" -eq 0 ) || ( "$all" -eq 1 && "${#names[@]}" -gt 0 ) ]]; then
+  if [[ "$all" -eq 1 && -n "${names[*]:-}" ]]; then
     usage; return 1
   fi
+  if [[ -z "${names[*]:-}" ]]; then all=1; fi
   while IFS= read -r skill; do skills+=("$skill"); done < <(discover_skills)
   if [[ "$all" -eq 1 ]]; then
     selected=("${skills[@]}")
@@ -524,6 +570,10 @@ cli_main() {
     done
   fi
   if [[ "${#selected[@]}" -eq 0 ]]; then log_error "No skills found in $SKILLS_DIR"; return 1; fi
+  if [[ -z "${hosts[*]:-}" ]]; then
+    select_hosts_interactive || return 1
+    if [[ -z "${hosts[*]:-}" ]]; then return 0; fi
+  fi
   for host in "${hosts[@]}"; do
     case "$host" in
       claude) dest="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" ;;
@@ -538,4 +588,4 @@ cli_main() {
   return "$failed"
 }
 
-if [[ $# -eq 0 ]]; then main; else cli_main "$@"; fi
+if [[ $# -eq 1 && "$1" == --interactive ]]; then main; else cli_main "$@"; fi

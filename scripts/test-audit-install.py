@@ -34,7 +34,7 @@ class AuditInstallTest(unittest.TestCase):
         destination = self.stage / host
         env = dict(os.environ, PATH=f"{self.stage}:{os.environ['PATH']}", PHOENIX_TEST_SELECTION=selection)
         result = subprocess.run(
-            ["bash", "install.sh"], cwd=ROOT, env=env,
+            ["bash", "install.sh", "--interactive"], cwd=ROOT, env=env,
             input=f"{custom_option}\n{destination}\n1\n", text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -74,7 +74,7 @@ class AuditInstallTest(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), "custom content\n")
 
 
-    def run_cli(self, *args, command=None):
+    def run_cli(self, *args, command=None, selection=None):
         home = self.stage / "home"
         home.mkdir(exist_ok=True)
         pi = self.stage / "pi"
@@ -89,11 +89,12 @@ class AuditInstallTest(unittest.TestCase):
         )
         pi.chmod(0o755)
         env = dict(os.environ, HOME=str(home), CODEX_HOME=str(home / ".codex"),
+                   CLAUDE_CONFIG_DIR=str(home / ".claude"),
                    PI_CODING_AGENT_DIR=str(home / ".pi/agent"),
                    PATH=f"{self.stage}:{os.environ['PATH']}")
         result = subprocess.run(
             [*(command or ["bash", str(ROOT / "install.sh")]), *args],
-            cwd=self.stage, env=env, capture_output=True, text=True,
+            cwd=self.stage, env=env, capture_output=True, text=True, input=selection if selection is not None else "",
         )
         return home, result
 
@@ -139,6 +140,34 @@ class AuditInstallTest(unittest.TestCase):
         _, result = self.run_cli("--all", "--agent", "unknown")
         self.assertNotEqual(result.returncode, 0)
 
+    def test_interactive_harness_selection(self):
+        home, result = self.run_cli("--skill", "ship", selection="1,9\n1,2,1\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Select your agent(s)", result.stderr)
+        self.assertIn("Invalid selection", result.stderr)
+        for directory in (".claude", ".agents"):
+            self.assertEqual({p.name for p in (home / directory / "skills").iterdir()},
+                             {"ship", "shipping-and-launch"})
+        self.assertEqual(len(list((home / ".claude/agents").glob("*.md"))), 3)
+        self.assertEqual(len(list((home / ".codex/agents").glob("*.toml"))), 3)
+        self.assertEqual(result.stdout.count("Installing for claude"), 1)
+        for directory in (".grok", ".qwen", ".pi"):
+            self.assertFalse((home / directory).exists())
+
+    def test_interactive_all_harnesses(self):
+        home, result = self.run_cli("--all", selection="a\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_all_harnesses(home)
+
+    def test_interactive_cancel_and_eof(self):
+        home, result = self.run_cli(selection="q\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(list(home.iterdir()), [])
+        _, result = self.run_cli("--all")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Pass --agent HOST", result.stderr)
+        self.assertEqual(list(home.iterdir()), [])
+
 
     def test_marketplace_manifests_match_catalog(self):
         load = lambda path: json.loads((ROOT / path).read_text())
@@ -168,11 +197,11 @@ class AuditInstallTest(unittest.TestCase):
         )
         archive = self.stage / json.loads(packed.stdout)[0]["filename"]
         home, result = self.run_cli(
-            "--all", "--agent", "claude-code", "--agent", "codex", "--agent", "grok-build",
-            "--agent", "qwen-code", "--agent", "pi",
+            selection="a\n",
             command=["npx", "--yes", "--offline", "--package", str(archive), "--", "phoenixtw-skills"],
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Select your agent(s)", result.stderr)
         self.assert_all_harnesses(home)
 
 

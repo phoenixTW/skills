@@ -48,8 +48,8 @@ jobs:
           verify_home="$(mktemp -d)"
           cd "$verify_home"
           npm view "@phoenixtw/skills@$version" version
-          HOME="$verify_home" CODEX_HOME="$verify_home/.codex" \
-            npx --yes "@phoenixtw/skills@$version" --skill ship --agent claude-code --agent codex
+          printf '1,2\n' | HOME="$verify_home" CODEX_HOME="$verify_home/.codex" \
+            npx --yes "@phoenixtw/skills@$version" --skill ship
           test -f "$verify_home/.claude/skills/ship/SKILL.md"
           test -f "$verify_home/.codex/agents/phoenix-code-reviewer.toml"
         env:

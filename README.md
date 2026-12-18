@@ -36,7 +36,28 @@ From GitHub Packages, authenticate once using your GitHub username and a classic
 npm login --scope=@phoenixtw --auth-type=legacy --registry=https://npm.pkg.github.com
 ```
 
-Install for all five harnesses:
+Run the interactive installer:
+
+```bash
+npx --yes @phoenixtw/skills
+```
+
+```text
+Select your agent(s)
+  1) Claude Code
+  2) Codex
+  3) Grok Build
+  4) Qwen Code
+  5) Pi
+  a) All agents
+  q) Cancel
+
+Enter one or more choices (e.g. 1,2):
+```
+
+Enter `1,2` to install for Claude Code and Codex, or `a` for every harness. Installation starts immediately for your selections. The default installs all active skills, commands and specialist agents. Use `--skill ship` to select a specific skill before choosing harnesses.
+
+Install for all five harnesses without a prompt:
 
 ```bash
 npx --yes @phoenixtw/skills --all --agent claude-code --agent codex \
@@ -58,7 +79,7 @@ bash install.sh --all --agent claude-code --agent codex
 bash install.sh --skill ship --skill a11y --agent grok-build --agent qwen-code
 ```
 
-Run `bash install.sh` without arguments for interactive selection. Selecting an audit command includes its workflow dependencies and specialist agents. Selecting Pi with an audit command also installs the [pi-subagents extension](https://github.com/nicobailon/pi-subagents) through Pi's package manager if it is missing. Pi must already be installed and on your PATH.
+Run `bash install.sh` without arguments for the same harness selection prompt. Use `bash install.sh --interactive` (or `npx --yes @phoenixtw/skills --interactive`) for the custom-path and skill selection menu. Selecting an audit command includes its workflow dependencies and specialist agents. Selecting Pi with an audit command also installs the [pi-subagents extension](https://github.com/nicobailon/pi-subagents) through Pi's package manager if it is missing. Pi must already be installed and on your PATH.
 
 | Harness | Skills directory | Specialist agents | Example invocation |
 | --- | --- | --- | --- |
