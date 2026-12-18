@@ -1,0 +1,85 @@
+.github/workflows/skills.yml
+  s_d0a0f33b7a2590::t_555bd939e1c652 18
+skills/in-progress/incident-response/references/postmortem-template.md
+  s_d0a0f33b7a2590::t_f6744d71321f7c 1-43
+README.md
+  s_d0a0f33b7a2590::t_53034d69ffaa6e 25-26,248-252
+  s_d0a0f33b7a2590::t_772016054a785d 253
+skills/in-progress/incident-response/LICENSE
+  s_d0a0f33b7a2590::t_f6744d71321f7c 1-21
+skills/in-progress/arena/SKILL.md
+  s_d0a0f33b7a2590::t_91783e4c671d73 1-14,16-29,31-43,45-58
+  s_d0a0f33b7a2590::t_25c4aee4d953de 15,30,44
+skills/in-progress/no-prose/SKILL.md
+  s_d0a0f33b7a2590::t_91783e4c671d73 1-58
+install.sh
+  s_d0a0f33b7a2590::t_53034d69ffaa6e 374-375,380-385,388-396,398-399
+skills/in-progress/incident-response/references/config.example.json
+  s_d0a0f33b7a2590::t_f6744d71321f7c 1-11
+skills/in-progress/create-verification-skill/SKILL.md
+  s_d0a0f33b7a2590::t_91783e4c671d73 1-56
+skills/in-progress/maintain-verification-skill/SKILL.md
+  s_d0a0f33b7a2590::t_91783e4c671d73 1-49
+skills/in-progress/incident-response/references/event.example.json
+  s_d0a0f33b7a2590::t_f6744d71321f7c 1-10
+skills/in-progress/incident-response/SKILL.md
+  s_d0a0f33b7a2590::t_f6744d71321f7c 1-24,26-36,38-55
+  s_d0a0f33b7a2590::t_25c4aee4d953de 25,37
+scripts/test-audit-install.py
+  s_d0a0f33b7a2590::t_25c4aee4d953de 143-155
+skills/in-progress/incident-response/scripts/prepare.py
+  s_d0a0f33b7a2590::t_f6744d71321f7c 1-52,54-64,68-108
+  s_d0a0f33b7a2590::t_53034d69ffaa6e 53,65,67
+  s_d0a0f33b7a2590::t_555bd939e1c652 66
+scripts/test-incident-intake.py
+  s_d0a0f33b7a2590::t_555bd939e1c652 1-81
+skills/in-progress/no-prose/references/eval.md
+  s_d0a0f33b7a2590::t_91783e4c671d73 1-27
+skills/in-progress/incident-response/references/integration.md
+  s_d0a0f33b7a2590::t_f6744d71321f7c 1-6,8-32,34-65
+  s_d0a0f33b7a2590::t_53034d69ffaa6e 7
+  s_d0a0f33b7a2590::t_25c4aee4d953de 33
+skills/in-progress/README.md
+  s_d0a0f33b7a2590::t_53034d69ffaa6e 7-12
+.github/workflows/publish-package.yml
+  s_d0a0f33b7a2590::t_555bd939e1c652 29
+skills/in-progress/show-me-your-work/SKILL.md
+  s_d0a0f33b7a2590::t_25c4aee4d953de 44,75
+  s_d0a0f33b7a2590::t_91783e4c671d73 1-43,45-74,76-94
+skills/in-progress/arena/LICENSE
+  s_d0a0f33b7a2590::t_8accbaed7611d9 1-21
+skills/in-progress/create-verification-skill/LICENSE
+  s_d0a0f33b7a2590::t_7a9090c9750fb2 1-21
+skills/in-progress/create-verification-skill/references/feature-map-example/README.md
+  s_d0a0f33b7a2590::t_8ee8cea357007c 1-47
+skills/in-progress/create-verification-skill/references/feature-map-example/create-note.md
+  s_d0a0f33b7a2590::t_bd81641924361b 1-39
+skills/in-progress/create-verification-skill/references/feature-map-example/search.md
+  s_d0a0f33b7a2590::t_bfd3b30b7ba117 1-45
+skills/in-progress/maintain-verification-skill/LICENSE
+  s_d0a0f33b7a2590::t_27615af5d89c52 1-21
+skills/in-progress/no-prose/LICENSE
+  s_d0a0f33b7a2590::t_5d13c69f1bd541 1-21
+skills/in-progress/show-me-your-work/LICENSE
+  s_d0a0f33b7a2590::t_fe63db449586d3 1-21
+skills/in-progress/show-me-your-work/references/decision-log-template.tsv
+  s_d0a0f33b7a2590::t_b79f3dc10d91ba 1
+skills/in-progress/show-me-your-work/scripts/log.sh
+  s_d0a0f33b7a2590::t_68291f19d8a8a7 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b204e25a643a526404ddc9df2a52d584bcc78d7d",
+  "prompts": {},
+  "sessions": {
+    "s_d0a0f33b7a2590": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28999-8271-73e2-a54e-d4beef19bdb5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
