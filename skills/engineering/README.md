@@ -6,6 +6,7 @@ Skills for daily code work. Run `/setup-phoenixtw-skills` once per repo before f
 
 Reachable only when you type them.
 
+- **[critique](./critique/SKILL.md)**: Assess incoming GitHub feedback, reply to invalid findings, delegate fixes, re-review and push.
 - **[ask-matt](./ask-matt/SKILL.md)**: Ask which skill or flow fits your situation. A router over the user-invoked skills in this repo.
 - **[correct](./correct/SKILL.md)**: Prevent recurring coding mistakes by changing the repository and verifying the fix against past examples.
 - **[create-worktree](./create-worktree/SKILL.md)**: Create a git worktree for a ticket, feature, fix, or branch.
