@@ -1,0 +1,57 @@
+.claude-plugin/plugin.json
+  s_1b2753369633df::t_8fd8fa12f33f91 3
+skills/deprecated/tdd/SKILL.md
+  s_1b2753369633df::t_8fd8fa12f33f91 4
+  s_1b2753369633df::t_48a043393f5eac 2
+  s_1b2753369633df::t_7d081021236e90 5
+.claude-plugin/marketplace.json
+  s_1b2753369633df::t_8fd8fa12f33f91 10
+skills/deprecated/roast-my-plan/SKILL.md
+  s_1b2753369633df::t_8fd8fa12f33f91 4
+  s_1b2753369633df::t_7d081021236e90 5
+skills/deprecated/to-prd/SKILL.md
+  s_1b2753369633df::t_7d081021236e90 5
+  s_1b2753369633df::t_8fd8fa12f33f91 4
+skills/engineering/factory/README.md
+  s_1b2753369633df::t_8fd8fa12f33f91 31-40
+skills/deprecated/README.md
+  s_1b2753369633df::t_48a043393f5eac 3
+package.json
+  s_1b2753369633df::t_8fd8fa12f33f91 3
+skills/deprecated/review/SKILL.md
+  s_1b2753369633df::t_7d081021236e90 5
+  s_1b2753369633df::t_8fd8fa12f33f91 4
+.codex-plugin/plugin.json
+  s_1b2753369633df::t_8fd8fa12f33f91 3
+skills/deprecated/to-issues/SKILL.md
+  s_1b2753369633df::t_8fd8fa12f33f91 4
+  s_1b2753369633df::t_7d081021236e90 5
+skills/deprecated/grill-with-docs/SKILL.md
+  s_1b2753369633df::t_8fd8fa12f33f91 4
+  s_1b2753369633df::t_7d081021236e90 5
+  s_1b2753369633df::t_48a043393f5eac 2
+skills/deprecated/diagnose/SKILL.md
+  s_1b2753369633df::t_8fd8fa12f33f91 4
+  s_1b2753369633df::t_7d081021236e90 5
+README.md
+  s_1b2753369633df::t_8fd8fa12f33f91 174-184
+skills/deprecated/grill/SKILL.md
+  s_1b2753369633df::t_8fd8fa12f33f91 5
+  s_1b2753369633df::t_7d081021236e90 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8932bc3c4ea8aa34f37a3edd77f2b90a4d9caa4d",
+  "prompts": {},
+  "sessions": {
+    "s_1b2753369633df": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28d60-39ac-71d3-bfd0-0b8953cec0e4",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
