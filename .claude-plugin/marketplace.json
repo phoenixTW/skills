@@ -7,7 +7,7 @@
     {
       "name": "phoenix-skills",
       "source": "./",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "description": "PhoenixTW skills, audit commands and specialist agents."
     }
   ],

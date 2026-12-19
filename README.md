@@ -171,6 +171,17 @@ claude plugin marketplace add phoenixTW/skills
 claude plugin install phoenix-skills@phoenix-skills
 ```
 
+### Vercel skills CLI
+
+Install standalone skills directly from the public GitHub repository:
+
+```bash
+npx skills add phoenixTW/skills --list
+npx skills add phoenixTW/skills --skill blueprint -a claude-code -g -y
+```
+
+The [factory guide](skills/engineering/factory/README.md#install-and-use) includes the exact command for installing the factory with all its required companion skills. Omit `-g` to install at project scope. Use the native plugin or unified installer for specialist agent definitions and automatic dependency selection.
+
 ### Software factory
 
 Use `/phoenix-skills:factory <requirement>` in Claude Code to create a blueprint, implement with TDD and simplification, run independent Codex review, resume the implementation session for fixes, prove the result in fresh QA, and open a GitHub PR after the gates pass. The factory is included in the native plugin and unified installer (`--skill factory --agent claude-code`). See the [factory operator guide](skills/engineering/factory/README.md) for model pins, setup, run artifacts and recovery.

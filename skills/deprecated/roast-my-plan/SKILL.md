@@ -1,6 +1,8 @@
 ---
 name: roast-my-plan
 description: "DEPRECATED — use /grill-me instead. Grill user hard on plan/design until shared understanding."
+metadata:
+  internal: "true"
 ---
 
 DEPRECATED: This skill has been replaced by **grill-me**.

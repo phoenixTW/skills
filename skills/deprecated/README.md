@@ -1,6 +1,6 @@
 # Deprecated
 
-Skills retired from the promoted set. Kept here as reference only; the installer and `scripts/link-skills.sh` skip this bucket.
+Skills retired from the promoted set. Kept here as reference only; the installer and `scripts/link-skills.sh` skip this bucket. The `metadata.internal` flag also excludes these archived skills from default `npx skills` discovery. Archived skills that share names with active replacements use the `-deprecated` suffix in their frontmatter, so explicit installs select the active skill.
 
 | Skill | Replaced by |
 | ----- | ----------- |

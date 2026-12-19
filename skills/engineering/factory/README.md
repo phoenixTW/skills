@@ -28,7 +28,16 @@ Then run:
 /phoenix-skills:factory Add CSV export for the invoices list, including empty and failure cases.
 ```
 
-The unified installer also supports `--skill factory --agent claude-code` and installs its companion skills. In that case invoke `/factory`. The factory itself works from any terminal or agent with the CLI prerequisites. Use a spec file for longer requirements:
+The unified installer also supports `--skill factory --agent claude-code` and installs its companion skills. Alternatively, use the Vercel skills CLI to install the factory and its companion skills globally:
+
+```bash
+npx skills add phoenixTW/skills \
+  --skill factory blueprint coding-standards tdd refactoring codebase-design \
+  code-simplification code-review qa pr accessibility-engineering \
+  -a claude-code -g -y
+```
+
+Omit `-g` to install in the current project. With either skill installer, invoke `/factory`. The factory itself works from any terminal or agent with the CLI prerequisites. Use a spec file for longer requirements:
 
 ```bash
 uv run --script /absolute/path/to/factory/scripts/factory.py start --task-file ./requirements.md
