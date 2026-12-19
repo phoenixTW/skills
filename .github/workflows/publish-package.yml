@@ -27,6 +27,11 @@ jobs:
       - run: python3 scripts/sync-agents.py --check
       - run: python3 scripts/test-audit-install.py
       - run: python3 scripts/test-incident-intake.py
+      - name: Test factory
+        run: |
+          python3 -m venv "$RUNNER_TEMP/factory-venv"
+          "$RUNNER_TEMP/factory-venv/bin/pip" install "jsonschema[format-nongpl]>=4.23,<5"
+          "$RUNNER_TEMP/factory-venv/bin/python" -B scripts/test-factory.py
       - name: Publish package
         run: |
           version="$(node -p 'require("./package.json").version')"

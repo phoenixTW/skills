@@ -171,6 +171,10 @@ claude plugin marketplace add phoenixTW/skills
 claude plugin install phoenix-skills@phoenix-skills
 ```
 
+### Software factory
+
+Use `/phoenix-skills:factory <requirement>` in Claude Code to create a blueprint, implement with TDD and simplification, run independent Codex review, resume the implementation session for fixes, prove the result in fresh QA, and open a GitHub PR after the gates pass. The factory is included in the native plugin and unified installer (`--skill factory --agent claude-code`). See the [factory operator guide](skills/engineering/factory/README.md) for model pins, setup, run artifacts and recovery.
+
 ### Native Codex plugin
 
 ```bash

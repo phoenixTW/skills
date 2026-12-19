@@ -380,6 +380,7 @@ install_selection() {
       ship) required_dependencies=(shipping-and-launch) ;;
       a11y) required_dependencies=(accessibility-engineering) ;;
       webperf) required_dependencies=(performance-optimization) ;;
+      factory) required_dependencies=(blueprint coding-standards refactoring tdd codebase-design code-simplification code-review qa pr accessibility-engineering) ;;
       incident-response) required_dependencies=(triage diagnosing-bugs tdd codebase-design coding-standards code-review blast-radius correct pr show-me-your-work unslop) ;;
       show-me-your-work) required_dependencies=(unslop) ;;
       no-prose) required_dependencies=(correct) ;;
