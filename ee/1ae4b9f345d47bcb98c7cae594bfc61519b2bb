@@ -1,0 +1,56 @@
+skills/in-progress/qa/references/input-and-report.md
+  s_29625fec58382b::t_a85f846b574bdd 15,60,62
+skills/engineering/phoenixtw-task-to-pr/SKILL.md
+  s_29625fec58382b::t_0f3f8fcb59559b 13,23,29
+  s_29625fec58382b::t_26054deb927957 1-12,14-22,24-28,30-55
+skills/engineering/README.md
+  s_29625fec58382b::t_38d88f34c1d078 22
+README.md
+  s_29625fec58382b::t_83df50f68f26ad 101,144,183,195,197-203
+commands/phoenixtw-task-to-pr.toml
+  s_29625fec58382b::t_26054deb927957 1-2
+.github/workflows/publish-package.yml
+  s_29625fec58382b::t_38d88f34c1d078 30,32-34
+research/software-factory-workflow.md
+  s_29625fec58382b::t_83df50f68f26ad 3-4
+install.sh
+  s_29625fec58382b::t_38d88f34c1d078 392,433
+scripts/test-qa-validation.py
+  s_29625fec58382b::t_be110216cb4620 1-45,47-228
+  s_29625fec58382b::t_a85f846b574bdd 46
+package.json
+  s_29625fec58382b::t_38d88f34c1d078 26
+skills/engineering/phoenixtw-task-to-pr/references/dispatch.md
+  s_29625fec58382b::t_0f3f8fcb59559b 22,24
+  s_29625fec58382b::t_26054deb927957 1-21,23,25-31
+skills/in-progress/qa/references/team.md
+  s_29625fec58382b::t_a85f846b574bdd 37
+research/kiwi-qa-plan.md
+  s_29625fec58382b::t_83df50f68f26ad 3,17
+scripts/test-audit-install.py
+  s_29625fec58382b::t_38d88f34c1d078 156-157,161-163,165-166,193
+.github/workflows/skills.yml
+  s_29625fec58382b::t_38d88f34c1d078 19,21-23
+evals/README.md
+  s_29625fec58382b::t_83df50f68f26ad 40
+skills/engineering/phoenixtw-task-to-pr/references/github-loop.md
+  s_29625fec58382b::t_26054deb927957 1-8
+agents/README.md
+  s_29625fec58382b::t_38d88f34c1d078 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ee1ae4b9f345d47bcb98c7cae594bfc61519b2bb",
+  "prompts": {},
+  "sessions": {
+    "s_29625fec58382b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a293b4-f39a-7a42-8d5d-77c4f5c1d4df",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
