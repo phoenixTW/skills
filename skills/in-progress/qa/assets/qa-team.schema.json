@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kiwi observed role invocations",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "general",
+              "automation",
+              "summarizer",
+              "security",
+              "accessibility",
+              "performance",
+              "visual_ux",
+              "reliability_data",
+              "exploratory"
+            ]
+          },
+          "session_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "trace_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "output_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "role",
+          "session_id",
+          "trace_ref",
+          "output_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "rework": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "general",
+              "automation",
+              "summarizer",
+              "security",
+              "accessibility",
+              "performance",
+              "visual_ux",
+              "reliability_data",
+              "exploratory"
+            ]
+          },
+          "request": {
+            "type": "string",
+            "minLength": 1
+          },
+          "completion_criterion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "resolved",
+              "blocked"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "minLength": 1
+          },
+          "prior_output_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "role",
+          "request",
+          "completion_criterion",
+          "status",
+          "resolution",
+          "prior_output_ids"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "roles",
+    "rework"
+  ],
+  "additionalProperties": false
+}

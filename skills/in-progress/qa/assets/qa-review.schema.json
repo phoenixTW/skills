@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kiwi independent review",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "reviewed_snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "verdict": {
+      "enum": [
+        "CERTIFIED",
+        "FAILED",
+        "BLOCKED"
+      ]
+    },
+    "core": {
+      "type": "object",
+      "properties": {
+        "general": {
+          "$ref": "#/$defs/disposition"
+        },
+        "automation": {
+          "$ref": "#/$defs/disposition"
+        }
+      },
+      "required": [
+        "general",
+        "automation"
+      ],
+      "additionalProperties": false
+    },
+    "scenarios": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/disposition"
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/disposition"
+      }
+    },
+    "findings": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/disposition"
+      }
+    },
+    "specialists": {
+      "type": "object",
+      "properties": {
+        "security": {
+          "$ref": "#/$defs/specialist"
+        },
+        "accessibility": {
+          "$ref": "#/$defs/specialist"
+        },
+        "performance": {
+          "$ref": "#/$defs/specialist"
+        },
+        "visual_ux": {
+          "$ref": "#/$defs/specialist"
+        },
+        "reliability_data": {
+          "$ref": "#/$defs/specialist"
+        },
+        "exploratory": {
+          "$ref": "#/$defs/specialist"
+        }
+      },
+      "required": [
+        "security",
+        "accessibility",
+        "performance",
+        "visual_ux",
+        "reliability_data",
+        "exploratory"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "reviewed_snapshot_sha256",
+    "verdict",
+    "core",
+    "scenarios",
+    "checks",
+    "findings",
+    "specialists"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "disposition": {
+      "type": "object",
+      "properties": {
+        "disposition": {
+          "enum": [
+            "accepted",
+            "rework",
+            "unverified"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "disposition",
+        "reason",
+        "evidence_ids"
+      ],
+      "additionalProperties": false
+    },
+    "specialist": {
+      "type": "object",
+      "properties": {
+        "applicability": {
+          "enum": [
+            "required",
+            "advisory",
+            "not_applicable"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "disposition": {
+          "enum": [
+            "accepted",
+            "rework",
+            "unverified"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "applicability",
+        "scope",
+        "disposition",
+        "reason",
+        "evidence_ids"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

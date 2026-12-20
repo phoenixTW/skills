@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shlex
 import signal
 import shutil
@@ -23,7 +24,7 @@ from jsonschema import Draft202012Validator, ValidationError
 
 SKILL = Path(__file__).resolve().parents[1]
 STAGES = ("blueprint", "implementation", "review", "fixes", "qa", "pr")
-COMPANION_SKILLS = ("blueprint", "coding-standards", "tdd", "refactoring", "codebase-design", "code-simplification", "code-review", "qa", "pr", "accessibility-engineering")
+COMPANION_SKILLS = ("blueprint", "coding-standards", "tdd", "refactoring", "codebase-design", "code-simplification", "code-review", "qa", "pr", "accessibility-engineering", "performance-optimization")
 DEFAULT_MODELS = {
     "blueprint": ["claude-opus-5-5", "medium"],
     "implementation": ["claude-sonnet-5-5", "high"],
@@ -152,8 +153,10 @@ def skill_path(name):
     for directory in (SKILL.parent, SKILL.parent.parent / "engineering", SKILL.parent.parent / "in-progress", SKILL.parent.parent / "productivity"):
         path = directory / name / "SKILL.md"
         if path.is_file():
+            if name == "qa" and not (path.parent / "assets/qa-review.schema.json").is_file():
+                continue
             return path
-    raise FactoryError(f"Required skill {name} is missing; install the full Phoenix plugin or factory dependencies")
+    raise FactoryError(f"Required Phoenix skill {name} is missing or incompatible; install the full Phoenix plugin or factory dependencies")
 
 
 def snapshot_skills(directory):
@@ -337,7 +340,9 @@ class Run:
                 f"Set blueprint SHA-256 to {digest(self.path('BLUEPRINT.md'))}. Use the exact scenario IDs, categories, Setup, Action and Expected strings from blueprint.json. "
                 "Independently execute every required scenario, audit applicable unit/integration/acceptance coverage, retain actual command logs and hash evidence. "
                 f"Also verify the review resolutions in {self.path('fixes.json')}. "
-                "Record the exact candidate revision and observed source identity. Keep application source unchanged. Return ready only with a ready QA report. No required skips or unproven scenarios.")
+                "Record the exact candidate revision and observed source identity. Keep application source unchanged. Return ready only with a ready QA report. No required skips or unproven scenarios."
+                + (f"\nFor risk-triggered specialties, use the snapshotted companion guidance {self.path('skills/accessibility-engineering/SKILL.md')} and {self.path('skills/performance-optimization/SKILL.md')} where applicable. "
+                   "Use native Codex delegation with distinct actual spawned thread IDs in qa-team.json (use the child ID as trace_ref). Wait for the delegated roles, preserve their returned outputs, and include the independent review artifacts required by the snapshotted QA skill. If native delegation or its evidence is unavailable, report blocked." if self.path("skills/qa/assets/qa-review.schema.json").is_file() else ""))
         report = read_json(self.path("qa/qa-report.json"))
         facts = {
             "blueprint": self.path("BLUEPRINT.md").read_text(encoding="utf-8"),
@@ -352,6 +357,18 @@ class Run:
             "The complete facts are embedded below; no filesystem tools are required. Return ready only for an actual PR draft, or blocked if drafting is impossible. "
             "Do not include local-only artifact links, secrets, or claim unexecuted checks. The runner publishes your draft.\nHandoffs:\n" + json.dumps(facts, ensure_ascii=False))
 
+
+    def verify_qa_review(self, events):
+        """Validate the new QA contract using the snapshotted skill's verifier."""
+        verifier = self.path("skills/qa/scripts/validate.py")
+        if not self.path("skills/qa/assets/qa-review.schema.json").is_file():
+            return  # Existing runs retain the gate from before independent QA.
+        require(verifier.is_file(), "QA independent review verifier is missing")
+        validate_report = runpy.run_path(str(verifier))["validate_report"]
+        try:
+            require(validate_report(self.path("qa"), events) == "CERTIFIED", "QA is not certified")
+        except (ValueError, OSError, KeyError) as error:
+            raise FactoryError(str(error)) from error
 
     def verify_qa(self, *, allow_replay=False):
         """Validate the publication-relevant subset of the QA skill's evidence contract."""
@@ -401,9 +418,12 @@ class Run:
                 path = (replay_dir / name).resolve()
                 require(path.is_relative_to(replay_dir) and path.is_file() and digest(path) == sha, f"QA check {key} replay evidence changed")
         require(set(report["required_scenario_ids"]) == set(expected) == {key for key, value in scenarios.items() if value["required"] is True}, "QA did not account for every blueprint scenario")
+        kiwi = self.path("skills/qa/assets/qa-review.schema.json").is_file()
         for artifact in artifacts.values():
             path = (qa / artifact["path"]).resolve()
-            require(path.is_relative_to(qa) and path.is_file() and path.stat().st_size and digest(path) == artifact["sha256"], "QA evidence is missing, external or changed")
+            require(path.is_relative_to(qa) and path.is_file() and (path.stat().st_size or (kiwi and artifact["kind"] == "command_log")) and digest(path) == artifact["sha256"], "QA evidence is missing, external or changed")
+
+        self.verify_qa_review(events)
 
         def evidence(ids):
             require(ids and set(ids) <= set(artifacts), "QA evidence references missing artifacts")
@@ -417,7 +437,7 @@ class Run:
                 invocation = check["command"]
                 if not any(matches_execution(item, invocation) for item in executed):
                     replay(check)
-                require(any(artifacts[artifact_id]["kind"] in {"command_log", "response", "screenshot", "trace"} for artifact_id in check["evidence_ids"]), f"QA check {key} lacks execution evidence")
+                require(any(artifacts[artifact_id]["kind"] in {"command_log", "response", "screenshot", "trace"} and (qa / artifacts[artifact_id]["path"]).stat().st_size for artifact_id in check["evidence_ids"]), f"QA check {key} lacks execution evidence")
 
         passed_checks([key for key, check in checks.items() if check["required"] is True])
         for key, scenario in expected.items():

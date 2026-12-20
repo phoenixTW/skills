@@ -8,7 +8,7 @@ An unattended, multi-provider software development workflow distributed with the
 | Implementation | Claude Sonnet 5.5 / high | Fresh, TDD then Code Simplification |
 | Code review | GPT-6.2 Sol / medium | Fresh Codex |
 | Review fixes | Claude Sonnet 5.5 / high | Explicitly compact and resume implementation session |
-| QA | GPT-6.1 Terra / high | Fresh Codex with executable QA evidence |
+| QA | GPT-6.1 Terra / high | Fresh Codex coordinating independent Kiwi QA roles |
 | PR | GPT-6 Luna / low | Fresh Codex drafts body, runner pushes and opens PR |
 
 ## Install and use
@@ -33,7 +33,7 @@ The unified installer also supports `--skill factory --agent claude-code` and in
 ```bash
 npx skills add phoenixTW/skills \
   --skill factory blueprint coding-standards tdd refactoring codebase-design \
-  code-simplification code-review qa pr accessibility-engineering \
+  code-simplification code-review qa pr accessibility-engineering performance-optimization \
   -a claude-code -g -y
 ```
 
@@ -77,7 +77,7 @@ The config and companion skill files are snapshotted at startup. Stage prompts i
 
 ## Artifacts and recovery
 
-The runner prints a run directory below `${XDG_STATE_HOME:-~/.local/state}/phoenix-factory/`. It includes `state.json`, the immutable `BLUEPRINT.md` and scenario inventory, stage output JSON and CLI logs, the worktree, QA plan/report/execution evidence, and PR text. Artifacts live outside the tracked source. Logs may contain repository content and tool output, so retain them locally and review them before sharing.
+The runner prints a run directory below `${XDG_STATE_HOME:-~/.local/state}/phoenix-factory/`. It includes `state.json`, the immutable `BLUEPRINT.md` and scenario inventory, stage output JSON and CLI logs, the worktree, QA plan/report/execution evidence, and PR text. Kiwi retains `qa-review-input.json`, `qa-review.json` and `qa-team.json` in the QA artifact directory. Artifacts live outside the tracked source. Logs may contain repository content and tool output, so retain them locally and review them before sharing.
 
 ```bash
 uv run --script /absolute/path/to/factory/scripts/factory.py status /path/to/run
@@ -85,11 +85,11 @@ uv run --script /absolute/path/to/factory/scripts/factory.py resume /path/to/run
 uv run --script /absolute/path/to/factory/scripts/factory.py resume /path/to/run --repair-qa
 ```
 
-Normal resume retries the first incomplete stage, retaining completed stage outputs and session IDs. Fixes always compact/resume the original implementation session. Use `--repair-qa` after a failed QA report identifies application defects. It archives the failed evidence, resumes Sonnet to fix defects, and starts fresh QA. If an agent unexpectedly commits, changes branch, or modifies source during a read-only stage, restore the recorded candidate and inspect any modifications before resuming. Unexpected handoff changes also block progress. A completed local run retains its branch/worktree. Remove the worktree with `git worktree remove /path/to/run/worktree` when no longer needed.
+Normal resume retries the first incomplete stage, retaining completed stage outputs and session IDs. If Kiwi returns BLOCKED, address the missing prerequisite and resume; use the QA repair path for confirmed application defects. Fixes always compact/resume the original implementation session. Use `--repair-qa` after a failed QA report identifies application defects. It archives the failed evidence, resumes Sonnet to fix defects, and starts fresh QA. If an agent unexpectedly commits, changes branch, or modifies source during a read-only stage, restore the recorded candidate and inspect any modifications before resuming. Unexpected handoff changes also block progress. A completed local run retains its branch/worktree. Remove the worktree with `git worktree remove /path/to/run/worktree` when no longer needed.
 
 ## Publication gates
 
-The runner requires a nonempty blueprint scenario inventory, a nonempty committed implementation, a complete independent review, dispositions for every finding (critical/high findings must be fixed), and a fresh QA report at the final candidate. The QA JSON must conform to the existing QA skill schema, cover every blueprint scenario with successful checks, link hashed retained artifacts and match tool executions recorded in the Codex transcript. When a shell check was run inside a wrapper, the runner replays its reported invocation through the Codex `:workspace` sandbox in the worktree or QA directory and retains its own exit-status evidence. MCP checks require matching transcript evidence. Configured commands additionally execute directly. These checks establish consistency and execution evidence. The QA agent still judges assertion adequacy and observable behavior. The runner verifies prior handoff hashes and the candidate before publication. It checks for an existing matching PR on retry and never force-pushes.
+The runner requires a nonempty blueprint scenario inventory, a nonempty committed implementation, a complete independent review, dispositions for every finding (critical/high findings must be fixed), and a fresh QA report at the final candidate. The QA JSON must conform to the existing QA skill schema, cover every blueprint scenario with successful checks, link hashed retained artifacts and match tool executions recorded in the Codex transcript. When a shell check was run inside a wrapper, the runner replays its reported invocation through the Codex `:workspace` sandbox in the worktree or QA directory and retains its own exit-status evidence. MCP checks require matching transcript evidence. Configured commands additionally execute directly. These checks establish consistency and execution evidence. New QA snapshots additionally require Kiwi’s independent review and team artifacts, distinct native Codex child thread IDs observed in the CLI transcript, accepted core and required specialist reviews, and an exact match between the reviewed draft and final report. Older snapshotted runs retain their original gate. The independent QA reviewers judge assertion adequacy, observed behavior and risk routing; the deterministic verifier checks report and delegation consistency. The runner verifies prior handoff hashes and the candidate before publication. It checks for an existing matching PR on retry and never force-pushes.
 
 ## CLI references
 

@@ -22,6 +22,21 @@ def render(path, provider):
         "qwen": "tools: [read_file, grep_search, glob]",
         "pi": "tools: read, grep, find, ls",
     }
+    capabilities = set(re.search(r"^tools: (.+)$", frontmatter, re.M)[1].split(", "))
+    if "Bash" in capabilities:
+        # Preserve the source role's execution and artifact-writing capabilities
+        # under each host's normal permission policy. Audit roles stay read-only.
+        qwen = ["read_file", "grep_search", "glob", "run_shell_command"]
+        pi = ["read", "grep", "find", "ls", "bash"]
+        for capability, qwen_name, pi_name in (("Write", "write_file", "write"), ("Edit", "edit", "edit")):
+            if capability in capabilities:
+                qwen.append(qwen_name)
+                pi.append(pi_name)
+        tools = {
+            "grok": "tools: [read_file, grep, list_dir, run_terminal_cmd]",
+            "qwen": "tools: [" + ", ".join(qwen) + "]",
+            "pi": "tools: " + ", ".join(pi),
+        }
     if provider == "portable":
         return body.lstrip()
     if provider in tools:
@@ -52,9 +67,11 @@ def main():
     args = parser.parse_args()
     sources = sorted(AGENTS.glob("phoenix-*.md"))
     roles = {
-        "ship": ["phoenix-code-reviewer", "phoenix-security-auditor", "phoenix-test-engineer"],
-        "a11y": ["phoenix-accessibility-auditor"],
-        "webperf": ["phoenix-web-performance-auditor"],
+        "engineering/ship": ["phoenix-code-reviewer", "phoenix-security-auditor", "phoenix-test-engineer"],
+        "engineering/a11y": ["phoenix-accessibility-auditor"],
+        "engineering/webperf": ["phoenix-web-performance-auditor"],
+        "in-progress/qa": ["phoenix-qa-general", "phoenix-qa-automation", "phoenix-qa-summarizer",
+                           "phoenix-security-auditor", "phoenix-accessibility-auditor", "phoenix-web-performance-auditor"],
     }
     differences = []
     for provider in ("codex", "grok", "qwen", "pi"):
@@ -66,7 +83,7 @@ def main():
             sync(target, render(source, provider), args.check, differences)
         differences.extend(str(path) for path in destination.glob("phoenix-*" + extension) if path.name not in expected)
     for command, names in roles.items():
-        destination = AGENTS.parent / "skills" / "engineering" / command / "references"
+        destination = AGENTS.parent / "skills" / command / "references"
         for name in names:
             source = AGENTS / (name + ".md")
             sync(destination / source.name, render(source, "portable"), args.check, differences)

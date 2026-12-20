@@ -52,6 +52,20 @@ for DEST in "${DESTS[@]}"; do
     target="$DEST/$name"
 
     case "$name" in
+      qa)
+        if [[ "$target" -ef "$src" ]]; then continue; fi
+        if [[ -e "$target" || -L "$target" ]]; then
+          if ! grep -Fq '<!-- PhoenixTW managed QA skill -->' "$target/SKILL.md" &&
+             ! { grep -Fq '# QA from a blueprint' "$target/SKILL.md" && [[ -f "$target/assets/qa-report.schema.json" ]]; }; then
+            echo "Preserved another QA skill: $target" >&2
+            continue
+          fi
+          if [[ -L "$target" ]]; then
+            echo "Preserved existing linked QA skill: $target" >&2
+            continue
+          fi
+        fi
+        ;;
       ship|a11y|webperf)
         if [[ "$target" -ef "$src" ]]; then continue; fi
         if [[ -L "$target" ]] || { [[ -e "$target" ]] && ! grep -Fq '<!-- PhoenixTW managed command -->' "$target/SKILL.md"; }; then

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Exercise the real factory state machine and git worktree with fake provider CLIs."""
 
+import errno
 import importlib.util
 import json
+import runpy
 from pathlib import Path
 import tempfile
+import time
 import unittest
 import sys
 sys.dont_write_bytecode = True
@@ -21,13 +24,16 @@ FINDING = {"id": "R1", "severity": "high", "location": "app.txt:1", "detail": "M
 class FactoryTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(self.cleanup_temporary_repository)
         self.root = Path(self.tmp.name).resolve()
         self.repo = self.root / "repo"
         self.repo.mkdir()
         factory.git(self.repo, "init", "-b", "main")
         factory.git(self.repo, "config", "user.name", "Factory Test")
         factory.git(self.repo, "config", "user.email", "factory@example.invalid")
+        factory.git(self.repo, "config", "core.hooksPath", "/dev/null")
+        factory.git(self.repo, "config", "gc.auto", "0")
+        factory.git(self.repo, "config", "maintenance.auto", "false")
         (self.repo / "app.txt").write_text("old value\n")
         factory.git(self.repo, "add", "app.txt")
         factory.git(self.repo, "commit", "-m", "base")
@@ -51,9 +57,22 @@ class FactoryTest(unittest.TestCase):
         self.fail_pr = False
         self.missing_execution = False
         self.wrapped_execution = False
+        self.required_specialist = False
         self.real_command = factory.command
         self.addCleanup(patch.stopall)
         patch.object(factory, "command", side_effect=self.fake_command).start()
+
+    def cleanup_temporary_repository(self):
+        # Local Git background tooling can briefly write repository metadata
+        # during teardown. Retry only the transient directory-not-empty error.
+        for attempt in range(3):
+            try:
+                self.tmp.cleanup()
+                return
+            except OSError as error:
+                if error.errno != errno.ENOTEMPTY or attempt == 2:
+                    raise
+                time.sleep(0.2)
 
     def fake_command(self, args, cwd, *, prompt=None, timeout=300, log=None):
         if args[:2] == ["codex", "sandbox"]:
@@ -86,6 +105,8 @@ class FactoryTest(unittest.TestCase):
                 value = {"status": "complete", "summary": "One finding", "findings": [FINDING]}
             elif stage == "qa":
                 report = self.qa_report(cwd)
+                if (self.directory / "skills/qa/assets/qa-review.schema.json").exists():
+                    self.add_qa_review(report, events)
                 if not self.missing_execution:
                     events.append({"type": "item.completed", "item": {"type": "command_execution", "command": "python3 wrapper.py" if self.wrapped_execution else "cat app.txt", "exit_code": 0}})
                 factory.write_json(self.directory / "qa/qa-report.json", report)
@@ -115,9 +136,183 @@ class FactoryTest(unittest.TestCase):
                 "checks": [{"id": "C1", "level": "acceptance", "required": True, "command": "cat app.txt", "cwd": str(cwd),
                             "started_at": "2026-12-19T00:00:00Z", "ended_at": "2026-12-19T00:00:01Z", "executed": True,
                             "exit_status": 0, "status": "passed", "test_refs": ["app.txt"], "evidence_ids": ["E1"], "reason": ""}],
-                "artifacts": [{"id": "E1", "path": "check.log", "sha256": factory.digest(log), "kind": "command_log"}],
+                "artifacts": [{"id": "E1", "path": "check.log", "sha256": factory.digest(log), "kind": "command_log"},
+                              {"id": "plan", "path": "qa-plan.md", "sha256": factory.digest(qa / "qa-plan.md"), "kind": "qa_plan"}],
                 "findings": [], "exploration": {"limit_seconds": 0, "used_seconds": 0, "summary": "No exploration"},
                 "limitations": [], "recommendation": "ready"}
+
+    def add_qa_review(self, report, events):
+        qa = self.directory / "qa"
+
+        def artifact(key, content):
+            path = qa / (key + ".json")
+            factory.write_json(path, content)
+            report["artifacts"].append({"id": key, "path": path.name, "sha256": factory.digest(path), "kind": "other"})
+
+        roles = []
+        role_names = ["general", "automation", *(["security"] if self.required_specialist else []), "summarizer"]
+        for role in role_names:
+            session = "thread-" + role
+            output = "qa-review" if role == "summarizer" else role + "-output"
+            if role != "summarizer":
+                artifact(output, {"role": role, "observed": "new value"})
+            roles.append({"role": role, "session_id": session, "trace_ref": session, "output_id": output})
+            events.append({"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "spawn_agent", "id": "spawn-" + role,
+                        "sender_thread_id": "thread-qa", "receiver_thread_ids": [session], "status": "completed"}})
+            events.append({"type": "item.completed", "item": {"type": "sub_agent_activity", "kind": "completed"}})
+            events.append({"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "wait", "sender_thread_id": "thread-qa", "status": "completed"}})
+        draft = json.loads(json.dumps(report))
+        artifact("qa-review-input", draft)
+        def accepted(*evidence):
+            return {"disposition": "accepted", "reason": "Inspected scope and actual evidence", "evidence_ids": list(evidence)}
+        artifact("qa-review", {"schema_version": 1, "reviewed_snapshot_sha256": factory.digest(qa / "qa-review-input.json"),
+            "verdict": "CERTIFIED", "core": {"general": accepted("general-output"), "automation": accepted("automation-output")},
+            "scenarios": {"S1": accepted("E1")}, "checks": {"C1": accepted("E1")}, "findings": {},
+            "specialists": {name: {**accepted(), "applicability": "not_applicable", "scope": "Plain file read"}
+                            for name in ("security", "accessibility", "performance", "visual_ux", "reliability_data", "exploratory")}})
+        artifact("qa-team", {"schema_version": 1, "roles": roles, "rework": []})
+        if self.required_specialist:
+            path = qa / "qa-review.json"
+            review = factory.read_json(path)
+            review["specialists"]["security"] = {**accepted("security-output", "E1"), "applicability": "required", "scope": "Explicit security signoff"}
+            factory.write_json(path, review)
+            next(item for item in report["artifacts"] if item["id"] == "qa-review")["sha256"] = factory.digest(path)
+
+    def update_qa_artifact(self, name, change):
+        path = self.directory / "qa" / (name + ".json")
+        value = factory.read_json(path)
+        change(value)
+        factory.write_json(path, value)
+        report_path = self.directory / "qa/qa-report.json"
+        report = factory.read_json(report_path)
+        next(artifact for artifact in report["artifacts"] if artifact["id"] == name)["sha256"] = factory.digest(path)
+        factory.write_json(report_path, report)
+
+    def test_qa_review_verdict_and_role_gates(self):
+        self.run.execute()
+        self.run.verify_qa()
+        cases = [
+            ("qa-review", lambda value: value.update(verdict="FAILED"), "did not certify"),
+            ("qa-review", lambda value: value["core"]["automation"].update(disposition="unverified"), "did not accept automation"),
+            ("qa-review", lambda value: value.update(checks={}), "every checks entry"),
+            ("qa-review", lambda value: value["specialists"]["security"].update(applicability="required"), "role is missing"),
+            ("qa-review", lambda value: value.update(reviewed_snapshot_sha256="0" * 64), "snapshot hash mismatch"),
+            ("qa-team", lambda value: value["roles"].pop(), "role is missing"),
+            ("qa-team", lambda value: value["roles"][0].update(session_id="unobserved"), "missing from the actual Codex transcript"),
+            ("qa-team", lambda value: value["roles"][0].update(session_id=value["roles"][1]["session_id"]), "distinct independent sessions"),
+            ("qa-team", lambda value: value["rework"].append({"role": "general", "request": "Missing case", "completion_criterion": "Run case",
+                "status": "blocked", "resolution": "Unavailable", "prior_output_ids": ["general-output"]}), "rework is unresolved"),
+        ]
+        report_path = self.directory / "qa/qa-report.json"
+        original_report = report_path.read_bytes()
+        for name, change, error in cases:
+            with self.subTest(error=error):
+                path = self.directory / "qa" / (name + ".json")
+                original = path.read_bytes()
+                self.update_qa_artifact(name, change)
+                with self.assertRaisesRegex(factory.FactoryError, error):
+                    self.run.verify_qa()
+                path.write_bytes(original)
+                report_path.write_bytes(original_report)
+        self.run.verify_qa()
+
+    def test_qa_missing_review_and_changed_reviewed_report(self):
+        self.run.execute()
+        path = self.directory / "qa/qa-report.json"
+        report = factory.read_json(path)
+        report["scenarios"][0]["observed"] = "different observation"
+        factory.write_json(path, report)
+        with self.assertRaisesRegex(factory.FactoryError, "changed after independent review"):
+            self.run.verify_qa()
+        report["artifacts"] = [row for row in report["artifacts"] if row["id"] != "qa-review"]
+        factory.write_json(path, report)
+        with self.assertRaisesRegex(factory.FactoryError, "review artifacts are missing"):
+            self.run.verify_qa()
+
+    def test_qa_advisory_unavailable_is_allowed(self):
+        self.run.execute()
+        self.update_qa_artifact("qa-review", lambda value: value["specialists"]["exploratory"].update(
+            applicability="advisory", disposition="unverified", reason="Optional exploration unavailable"))
+        self.run.verify_qa()
+
+    def test_required_specialist_accepted_then_rejected(self):
+        self.required_specialist = True
+        self.run.execute()
+        self.run.verify_qa()
+        self.update_qa_artifact("qa-review", lambda value: value["specialists"]["security"].update(disposition="rework"))
+        with self.assertRaisesRegex(factory.FactoryError, "did not accept security"):
+            self.run.verify_qa()
+
+    def test_standalone_candidate_identity_and_nonready(self):
+        self.run.execute()
+        qa = self.directory / "qa"
+        report_path = qa / "qa-report.json"
+        validator = runpy.run_path(str(self.directory / "skills/qa/scripts/validate.py"))["validate_report"]
+        report = factory.read_json(report_path)
+        report.update(schema_version=2, repositories=[], standalone={"kind": "deployment", "location": "http://localhost:1234",
+                      "candidate_identity": "build-42", "observed_identity_before": "build-42", "observed_identity_after": "build-42"})
+        review_ids = {"qa-review-input", "qa-review", "qa-team"}
+        draft = {**report, "artifacts": [item for item in report["artifacts"] if item["id"] not in review_ids]}
+        factory.write_json(qa / "qa-review-input.json", draft)
+        snapshot_sha = factory.digest(qa / "qa-review-input.json")
+        review = factory.read_json(qa / "qa-review.json")
+        review["reviewed_snapshot_sha256"] = snapshot_sha
+        factory.write_json(qa / "qa-review.json", review)
+        for item in report["artifacts"]:
+            if item["id"] in review_ids:
+                item["sha256"] = factory.digest(qa / item["path"])
+        factory.write_json(report_path, report)
+        self.assertEqual(validator(qa), "CERTIFIED")
+        report["standalone"]["observed_identity_after"] = "build-43"
+        factory.write_json(report_path, report)
+        with self.assertRaisesRegex(ValueError, "standalone candidate identity changed"):
+            validator(qa)
+        report["standalone"]["observed_identity_after"] = None
+        report.update(recommendation="not_ready", artifacts=draft["artifacts"], limitations=["Unknown build identity"])
+        report["scenarios"][0].update(status="unproven")
+        factory.write_json(report_path, report)
+        self.assertEqual(validator(qa), "BLOCKED")
+
+    def test_required_skip_and_tampered_artifacts_are_rejected(self):
+        self.run.execute()
+        qa = self.directory / "qa"
+        path = qa / "qa-report.json"
+        report = factory.read_json(path)
+        report["checks"][0].update(status="skipped", reason="Skipped required case")
+        factory.write_json(path, report)
+        with self.assertRaisesRegex(factory.FactoryError, "Invalid structured output"):
+            self.run.verify_qa()
+        report["checks"][0].update(status="passed", reason="")
+        factory.write_json(path, report)
+        (qa / "check.log").write_text("tampered")
+        with self.assertRaisesRegex(factory.FactoryError, "evidence is missing, external or changed"):
+            self.run.verify_qa()
+
+    def test_finalize_assembles_reviewed_report_without_rewriting_evidence(self):
+        self.run.execute()
+        qa = self.directory / "qa"
+        original = factory.read_json(qa / "qa-report.json")
+        review_sha = factory.digest(qa / "qa-review.json")
+        (qa / "qa-report.json").unlink()
+        (qa / "qa-report.md").unlink()
+        verifier = runpy.run_path(str(self.directory / "skills/qa/scripts/validate.py"))
+        events = [json.loads(line) for line in (self.directory / "qa.stdout").read_text().splitlines()]
+        self.assertEqual(verifier["finalize_report"](qa, events), "CERTIFIED")
+        final = factory.read_json(qa / "qa-report.json")
+        self.assertEqual(factory.indexed(final.pop("artifacts")), factory.indexed(original.pop("artifacts")))
+        self.assertEqual(final, original)
+        self.assertEqual(factory.digest(qa / "qa-review.json"), review_sha)
+        self.assertIn("CERTIFIED", (qa / "qa-report.md").read_text())
+        self.assertEqual(verifier["validate_report"](qa, events), "CERTIFIED")
+
+    def test_legacy_qa_snapshot_keeps_original_gate(self):
+        for name in ("qa-review.schema.json", "qa-team.schema.json"):
+            path = self.directory / "skills/qa/assets" / name
+            self.run.state["input_artifacts"].pop(str(path.relative_to(self.directory)))
+            path.unlink()
+        self.run.save()
+        self.run.execute()
+        self.run.verify_qa()
 
     def test_stages_models_and_session_continuity(self):
         self.run.execute()

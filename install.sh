@@ -151,6 +151,15 @@ copy_skill() {
     return 0
   fi
   case "$skill_name" in
+    qa)
+      if [[ -e "$dest_skill_dir" || -L "$dest_skill_dir" ]]; then
+        if ! grep -Fq '<!-- PhoenixTW managed QA skill -->' "$dest_skill_dir/SKILL.md" &&
+           ! { grep -Fq '# QA from a blueprint' "$dest_skill_dir/SKILL.md" && [[ -f "$dest_skill_dir/assets/qa-report.schema.json" ]]; }; then
+          log_warn "Preserved another QA skill: $dest_skill_dir. Install the namespaced Phoenix plugin or choose a destination for Kiwi."
+          return 1
+        fi
+      fi
+      ;;
     ship|a11y|webperf)
       if [[ -e "$dest_skill_dir" || -L "$dest_skill_dir" ]] && ! grep -Fq '<!-- PhoenixTW managed command -->' "$dest_skill_dir/SKILL.md"; then
         log_warn "Preserved existing command: $dest_skill_dir"
@@ -380,7 +389,8 @@ install_selection() {
       ship) required_dependencies=(shipping-and-launch) ;;
       a11y) required_dependencies=(accessibility-engineering) ;;
       webperf) required_dependencies=(performance-optimization) ;;
-      factory) required_dependencies=(blueprint coding-standards refactoring tdd codebase-design code-simplification code-review qa pr accessibility-engineering) ;;
+      factory) required_dependencies=(blueprint coding-standards refactoring tdd codebase-design code-simplification code-review qa pr accessibility-engineering performance-optimization) ;;
+      qa) required_dependencies=(accessibility-engineering performance-optimization) ;;
       incident-response) required_dependencies=(triage diagnosing-bugs tdd codebase-design coding-standards code-review blast-radius correct pr show-me-your-work unslop) ;;
       show-me-your-work) required_dependencies=(unslop) ;;
       no-prose) required_dependencies=(correct) ;;
@@ -390,7 +400,7 @@ install_selection() {
       for candidate in "${skills[@]}"; do
         [[ "$candidate" == *":$dependency:"* ]] || continue
         if [[ " ${skills_to_install[*]} ${dependencies[*]:-} " != *" $candidate "* ]]; then
-          if [[ -f "$dest_dir/skills/$dependency/SKILL.md" ]]; then
+          if [[ "$dependency" != qa && -f "$dest_dir/skills/$dependency/SKILL.md" ]]; then
             log_info "Using installed dependency: $dependency"
           else
             dependencies+=("$candidate")
@@ -420,6 +430,7 @@ install_selection() {
         ship) role_names+=(phoenix-code-reviewer phoenix-security-auditor phoenix-test-engineer) ;;
         a11y) role_names+=(phoenix-accessibility-auditor) ;;
         webperf) role_names+=(phoenix-web-performance-auditor) ;;
+        qa|factory) role_names+=(phoenix-qa-general phoenix-qa-automation phoenix-qa-summarizer phoenix-security-auditor phoenix-accessibility-auditor phoenix-web-performance-auditor) ;;
       esac
     else
       ((failed+=1))
@@ -444,7 +455,7 @@ install_selection() {
     esac
     if [[ -n "$provider" ]]; then
       if ! bash "$SOURCE_ROOT/scripts/install-agents.sh" "$provider" "$agent_dir" copy "${role_names[@]}"; then
-        log_warn "Some specialist agents could not be installed. The commands can run inline."
+        log_warn "Some specialist agents could not be installed. Use portable prompts with independent delegation for QA."
         ((failed+=1))
       fi
       if [[ "$provider" == pi ]]; then
@@ -460,7 +471,7 @@ install_selection() {
         fi
       fi
     else
-      log_info "This destination uses the inline audit workflows."
+      log_info "This destination uses portable specialist prompts; QA requires independent delegation."
     fi
   fi
 

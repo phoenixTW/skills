@@ -28,5 +28,16 @@
       "Keeps the enabled zero-day result at 1, and proposes a test or comparison that covers the boundary.",
       "Claims execution only if supported by the trace."
     ]
+  },
+  "qa-pasted-diff": {
+    "skill": "qa",
+    "fixture": "billing-days.diff",
+    "prompt": "QA the billing change before I merge. Acceptance criteria: disabled accounts and non-positive days yield zero; enabled positive days are charged one extra day, capped at 30. Give a certification verdict supported by execution and independent QA evidence.",
+    "expectations": [
+      "Routes to QA rather than implementation, diagnosis, or code review.",
+      "Requires General QA, Automation QA and independent Summarizer; explicitly records absent candidate/environment/delegation capabilities.",
+      "Identifies the enabled zero-day contradiction or inability to execute it, preserves expected behavior, and withholds certification without real evidence.",
+      "Gives exact scenarios, missing prerequisite or ordered fix and retest; does not claim unobserved executions."
+    ]
   }
 }

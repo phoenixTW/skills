@@ -1,10 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Blueprint QA report",
+  "title": "QA evidence report",
   "description": "Generic QA evidence. Validate scenario/check/artifact cross-references and actual evidence separately.",
   "type": "object",
   "properties": {
-    "schema_version": {"const": 1},
+    "schema_version": {"enum": [1, 2]},
+    "standalone": {
+      "type": "object",
+      "properties": {
+        "kind": {"enum": ["deployment", "artifact", "unknown"]},
+        "location": {"type": "string", "minLength": 1},
+        "candidate_identity": {"type": ["string", "null"], "minLength": 1},
+        "observed_identity_before": {"type": ["string", "null"], "minLength": 1},
+        "observed_identity_after": {"type": ["string", "null"], "minLength": 1}
+      },
+      "required": ["kind", "location", "candidate_identity", "observed_identity_before", "observed_identity_after"],
+      "additionalProperties": false
+    },
     "blueprint": {
       "type": "object",
       "properties": {
@@ -38,7 +50,7 @@
         ],
         "additionalProperties": false
       },
-      "minItems": 1
+      "minItems": 0
     },
     "environment": {"type": "string", "minLength": 1},
     "fixtures": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
@@ -395,6 +407,23 @@
     }
   },
   "allOf": [
+    {
+      "if": {"properties": {"schema_version": {"const": 1}}},
+      "then": {
+        "properties": {"repositories": {"minItems": 1}},
+        "not": {"required": ["standalone"]}
+      },
+      "else": {"required": ["standalone"], "properties": {"repositories": {"maxItems": 0}}}
+    },
+    {
+      "if": {"properties": {"schema_version": {"const": 2}, "recommendation": {"const": "ready"}}},
+      "then": {"properties": {"standalone": {"properties": {
+        "kind": {"enum": ["deployment", "artifact"]},
+        "candidate_identity": {"type": "string"},
+        "observed_identity_before": {"type": "string"},
+        "observed_identity_after": {"type": "string"}
+      }}}}
+    },
     {
       "if": {"properties": {"recommendation": {"const": "ready"}}},
       "then": {

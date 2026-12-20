@@ -1,12 +1,12 @@
-# Generate executable checks from a blueprint
+# Generate executable scenario checks
 
-Save `qa-plan.md` under the supplied artifact destination. Read the blueprint as the expectation source; live application behavior helps choose executable actions and locators, not redefine correctness.
+Save `qa-plan.md` under the supplied artifact destination. Read the accepted expectation snapshot. Live application behavior establishes executable actions, locators and observed results; correctness comes from the original oracle.
 
 ## Plan each required scenario
 
-Record its ID, blueprint section/entry, repository revisions, fixture setup, actions, every expected outcome, runner, intended assertions and evidence. Preserve acceptance criteria and required unit/integration coverage from the audit. Separate exploratory additions from the required inventory.
+Record its stable ID, source and rationale, priority/risk, candidate identity, actor/fixture data and setup, numbered actions, each expected outcome and side effect, runner, intended assertions, evidence and cleanup. For complex scenarios model relevant state transitions, decision combinations, boundaries, failure and recovery before generating checks. Preserve acceptance criteria and required unit/integration coverage from the audit. Preserve the caller-pinned required inventory exactly; associate additional required variations and regressions with its IDs. In standalone runs add discovered material requirements with source and rationale. Preserve exploratory discoveries and their risk classification.
 
-Keep supplied IDs. For an unnumbered or locally numbered blueprint, derive IDs such as `happy-1`, `edge-2` and `failure-1` from section and ordinal. Record the blueprint content hash so a changed input cannot silently reuse old results. Do not edit the input blueprint.
+Keep supplied IDs. For unnumbered scenarios derive stable IDs such as `happy-1`, `edge-2` and `failure-1` from category and ordinal. Record the expectation snapshot hash; retain the original input.
 
 ## Generate or reuse
 

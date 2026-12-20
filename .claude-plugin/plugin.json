@@ -11,6 +11,9 @@
     "./agents/phoenix-security-auditor.md",
     "./agents/phoenix-test-engineer.md",
     "./agents/phoenix-accessibility-auditor.md",
-    "./agents/phoenix-web-performance-auditor.md"
+    "./agents/phoenix-web-performance-auditor.md",
+    "./agents/phoenix-qa-general.md",
+    "./agents/phoenix-qa-automation.md",
+    "./agents/phoenix-qa-summarizer.md"
   ]
 }

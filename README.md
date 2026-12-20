@@ -30,7 +30,7 @@ When you change a skill that originated upstream, treat upstream as the referenc
 
 ### Unified CLI
 
-Install all active skills, the three audit commands and their specialist agents for Claude Code, Codex, Grok Build, Qwen Code or Pi. You can select multiple harnesses in the same installation.
+Install all active skills, including Kiwi QA and the three audit commands, with their specialist agents for Claude Code, Codex, Grok Build, Qwen Code or Pi. You can select multiple harnesses in the same installation.
 
 The CLI requires Node.js with npm and `npx`, and Bash. Direct GitHub installs also require Git. Install your chosen harnesses before using their skills. Pi must be on your `PATH` to install its [pi-subagents extension](https://github.com/nicobailon/pi-subagents).
 
@@ -98,7 +98,7 @@ Enter `1,2` to install for Claude Code and Codex, or `a` for every harness. Inst
 
 #### Install specific skills or harnesses
 
-Use `--skill` to select specific skills and `--agent` to select harnesses without the interactive agent prompt. Both flags can be repeated. Selecting an audit command includes its workflow dependencies and specialist agents.
+Use `--skill` to select specific skills and `--agent` to select harnesses without the interactive agent prompt. Both flags can be repeated. Selecting an audit command, Kiwi QA or the factory includes its workflow dependencies and specialist agents.
 
 For direct GitHub installation:
 
@@ -141,7 +141,7 @@ bash install.sh --interactive
 
 #### Installation locations
 
-Selecting Pi with an audit command also installs `pi-subagents` through Pi's package manager if it is missing.
+Selecting Pi with an audit command, QA or the factory also installs `pi-subagents` through Pi's package manager if it is missing.
 
 | Harness | Skills directory | Specialist agents | Example invocation |
 | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ Selecting Pi with an audit command also installs `pi-subagents` through Pi's pac
 | Qwen Code | `~/.qwen/skills/` | `~/.qwen/agents/` | `/ship` |
 | Pi | `~/.pi/agent/skills/` | `~/.pi/agent/agents/` | `/skill:ship` |
 
-Restart the harness after installation. Rerun the same command to update. The installer preserves conflicting custom audit commands and agent definitions and reports conflicts.
+Restart the harness after installation. Rerun the same command to update. The installer preserves conflicting custom audit commands, unrelated QA skills and agent definitions, and reports conflicts.
 
 ### Native Claude Code plugin
 
@@ -162,7 +162,7 @@ Inside Claude Code:
 /plugin install phoenix-skills@phoenix-skills
 ```
 
-This installs the active skill catalog, all three audit commands and five named specialists as a single plugin. Invoke commands using `/phoenix-skills:ship`, `/phoenix-skills:a11y` or `/phoenix-skills:webperf`. Claude Code prefixes plugin agents with `phoenix-skills:`.
+This installs the active skill catalog, all three audit commands and eight named specialists as a single plugin. Invoke commands using `/phoenix-skills:ship`, `/phoenix-skills:a11y`, `/phoenix-skills:webperf` or `/phoenix-skills:qa`. Claude Code prefixes plugin agents with `phoenix-skills:`.
 
 From the terminal, use:
 
@@ -182,6 +182,16 @@ npx skills add phoenixTW/skills --skill blueprint -a claude-code -g -y
 
 The [factory guide](skills/engineering/factory/README.md#install-and-use) includes the exact command for installing the factory with all its required companion skills. Omit `-g` to install at project scope. Use the native plugin or unified installer for specialist agent definitions and automatic dependency selection.
 
+### Kiwi QA certification
+
+Use `/phoenix-skills:qa` or your harness's QA skill picker to certify a task, feature, bug fix or release candidate from requirements, scenarios or video. Install Kiwi and its dependencies with the unified CLI:
+
+```bash
+npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --skill qa --agent claude-code --agent codex
+```
+
+For example, invoke `/phoenix-skills:qa Verify invoice CSV export against the acceptance criteria in requirements.md. Include empty results and failed downloads.` Three independent core agents and risk-triggered specialist reviews provide a CERTIFIED, FAILED or BLOCKED verdict with retained evidence and ordered remediation. Skill-only installs include portable role prompts and require a harness capable of independent delegation. See the [QA skill](skills/in-progress/qa/SKILL.md), [agent catalog](agents/README.md), [pilot results](evals/README.md#kiwi-live-qa-pilot) and [implementation plan and research](research/kiwi-qa-plan.md).
+
 ### Software factory
 
 Use `/phoenix-skills:factory <requirement>` in Claude Code to create a blueprint, implement with TDD and simplification, run independent Codex review, resume the implementation session for fixes, prove the result in fresh QA, and open a GitHub PR after the gates pass. The factory is included in the native plugin and unified installer (`--skill factory --agent claude-code`). See the [factory operator guide](skills/engineering/factory/README.md) for model pins, setup, run artifacts and recovery.
@@ -193,7 +203,7 @@ codex plugin marketplace add phoenixTW/skills
 codex plugin add phoenix-skills@phoenix-skills
 ```
 
-The plugin provides the same catalog and commands, including self-contained specialist role prompts. Select `phoenix-skills:ship`, `phoenix-skills:a11y`, or `phoenix-skills:webperf` in the skill picker. Codex plugins currently load skills, but custom named TOML agents are discovered from user/project agent directories. Plugin-only installs can still delegate reviews using the role prompts supplied in each command. For named native agents, use the unified CLI installer.
+The plugin provides the same catalog and commands, including self-contained specialist role prompts. Select `phoenix-skills:ship`, `phoenix-skills:a11y`, `phoenix-skills:webperf` or `phoenix-skills:qa` in the skill picker. Codex plugins currently load skills, but custom named TOML agents are discovered from user/project agent directories. Plugin-only installs can still delegate reviews using the role prompts supplied in each command. For named native agents, use the unified CLI installer.
 
 ### Portable skills CLI
 
@@ -201,7 +211,7 @@ The plugin provides the same catalog and commands, including self-contained spec
 npx skills add phoenixTW/skills -g
 ```
 
-This distributes Agent Skills, including the command skills and their portable specialist prompts. Use `--list` to browse the available skills and select the active catalog. The repository also contains archived and miscellaneous skills. When installing only audit commands, include their corresponding workflows in the [agent catalog](agents/README.md). Use the unified CLI to install named specialist agents and their dependencies automatically.
+This distributes Agent Skills, including the command skills and their portable specialist prompts. Use `--list` to browse the available skills and select the active catalog. The repository also contains archived and miscellaneous skills. When installing only audit commands or QA, include their corresponding workflows in the [agent catalog](agents/README.md). Use the unified CLI to install named specialist agents and their dependencies automatically.
 
 ### Configure a project
 
@@ -292,8 +302,11 @@ Install just this command and its workflow dependencies with `--skill incident-r
 6. Debug when things break
    /diagnosing-bugs
 
-7. Review and clean up
+7. Review and verify
    /code-review
+   /qa
+
+8. Clean up
    /drop-worktree
 ```
 

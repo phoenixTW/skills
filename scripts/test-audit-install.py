@@ -159,10 +159,42 @@ class AuditInstallTest(unittest.TestCase):
         skills = home / ".claude/skills"
         self.assertEqual({p.name for p in skills.iterdir()}, {
             "factory", "blueprint", "coding-standards", "refactoring", "tdd", "codebase-design",
-            "code-simplification", "code-review", "qa", "pr", "accessibility-engineering",
+            "code-simplification", "code-review", "qa", "pr", "accessibility-engineering", "performance-optimization",
         })
         self.assertTrue((skills / "factory/scripts/factory.py").is_file())
         self.assertTrue((skills / "qa/assets/qa-report.schema.json").is_file())
+        self.assertTrue((skills / "qa/assets/qa-review.schema.json").is_file())
+        self.assertTrue((home / ".claude/agents/phoenix-qa-general.md").is_file())
+
+    def test_selected_qa_installs_roles_and_portable_prompts(self):
+        home, result = self.run_cli("--skill", "qa", "--agent", "claude-code", "--agent", "codex")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        expected_roles = {"phoenix-qa-general", "phoenix-qa-automation", "phoenix-qa-summarizer",
+                          "phoenix-security-auditor", "phoenix-accessibility-auditor", "phoenix-web-performance-auditor"}
+        for skill_root, agent_root, extension in ((".claude", ".claude", "md"), (".agents", ".codex", "toml")):
+            skills = home / skill_root / "skills"
+            self.assertEqual({p.name for p in skills.iterdir()}, {"qa", "accessibility-engineering", "performance-optimization"})
+            self.assertEqual({p.stem for p in (home / agent_root / "agents").glob(f"*.{extension}")}, expected_roles)
+            for role in expected_roles:
+                self.assertTrue((skills / "qa/references" / (role + ".md")).is_file())
+        self.assertIn("Bash", (home / ".claude/agents/phoenix-qa-automation.md").read_text())
+        self.assertNotIn("Bash", (home / ".claude/agents/phoenix-security-auditor.md").read_text().split("\n---\n")[0])
+
+    def test_qa_collision_is_preserved_and_legacy_upgrade_works(self):
+        home, result = self.run_cli("--skill", "qa", "--agent", "codex")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        path = home / ".agents/skills/qa/SKILL.md"
+        path.write_text("# Another QA workflow\n")
+        _, result = self.run_cli("--skill", "qa", "--agent", "codex")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(path.read_text(), "# Another QA workflow\n")
+        _, result = self.run_cli("--skill", "factory", "--agent", "codex")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(path.read_text(), "# Another QA workflow\n")
+        path.write_text("# QA from a blueprint\n")
+        _, result = self.run_cli("--skill", "qa", "--agent", "codex")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Kiwi — QA certification", path.read_text())
 
     def test_interactive_harness_selection(self):
         home, result = self.run_cli("--skill", "ship", selection="1,9\n1,2,1\n")
