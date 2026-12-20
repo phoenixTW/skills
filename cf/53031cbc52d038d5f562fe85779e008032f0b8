@@ -1,0 +1,186 @@
+evals/fixtures/kiwi/playwright.config.cjs
+  s_6106a21742b9bc::t_ef3f3fa73e0a51 1-14
+skills/in-progress/qa/references/specialist-routing.md
+  s_6106a21742b9bc::t_1f49cc797e25eb 1-42
+skills/engineering/factory/README.md
+  s_6106a21742b9bc::t_799bdd1a8e2699 11,80,88
+  s_6106a21742b9bc::t_e56f1a761f40b7 36,92
+scripts/test-factory.py
+  s_6106a21742b9bc::t_7562e29ba2adc6 162
+  s_6106a21742b9bc::t_78cc536da574fb 291-307,314
+  s_6106a21742b9bc::t_a6e31053e2c3fb 7,10,27,34-36,60,65-76,108-109,139-140,144-154,174-289,315
+  s_6106a21742b9bc::t_bcc1b1a3fee6e6 4,155-161,163-173,290,308-313,316
+scripts/qa-pilot.py
+  s_6106a21742b9bc::t_e934c1c83fdb23 4,9,85-102
+  s_6106a21742b9bc::t_d425447fbdba4b 8,72-84
+  s_6106a21742b9bc::t_910e23e7207dbb 1-3,5-7,10-71,103-106
+scripts/test-audit-install.py
+  s_6106a21742b9bc::t_a6e31053e2c3fb 171,183-197
+  s_6106a21742b9bc::t_5359b675702537 162,166-170,172-182
+skills/in-progress/README.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 22
+skills/in-progress/qa/scripts/validate.py
+  s_6106a21742b9bc::t_78cc536da574fb 211-212,274-278,303,306-308
+  s_6106a21742b9bc::t_93d6900040ebae 1-86,88-94,97-106,108-109,111,114-130,132-134,136,138-146,148-153,159-160,167-168,170-173,175-176,182,184-201,203-210,213-221,226,228-230,235-240,294-297,299-301,304-305,309-315
+  s_6106a21742b9bc::t_d022b8bc058874 112-113,174,177-181,202,225
+  s_6106a21742b9bc::t_bab0cefe23d706 166,169,183,241-273,279-293,298,302
+  s_6106a21742b9bc::t_0599068cf0216d 87,95-96,107,110,131,135,137,147,154-158,161-165,222-224,227,231-234
+skills/in-progress/qa/references/playwright.md
+  s_6106a21742b9bc::t_c7fcc3ad5ba53f 7,13,23
+  s_6106a21742b9bc::t_1c5c0cfbc45898 9
+skills/in-progress/qa/references/phoenix-qa-summarizer.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-7
+skills/in-progress/qa/assets/qa-team.schema.json
+  s_6106a21742b9bc::t_ceae04e869180e 1-112
+skills/in-progress/qa/references/phoenix-qa-automation.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-7
+evals/fixtures/kiwi/app.py
+  s_6106a21742b9bc::t_ef3f3fa73e0a51 1-56
+research/kiwi-qa-plan.md
+  s_6106a21742b9bc::t_fe00d136ab50a6 1-2,4-12,14-31,33-37,40-41,43,45-49,51-53,55,90-95,100-107,110-115,117-145,147,149-152,154-155,157-164,169-170,177-180,183-186,192-197,200-209,220-222
+  s_6106a21742b9bc::t_49b4e75ba5da90 165-168,171-176,181-182
+  s_6106a21742b9bc::t_1533d6dd9578b2 148,198-199,211
+  s_6106a21742b9bc::t_689c7bd44f4f73 3,223-229
+  s_6106a21742b9bc::t_bacf68bbec40fc 230
+  s_6106a21742b9bc::t_f3638b54cd129e 13,146,153,210
+  s_6106a21742b9bc::t_b4f012d7936c10 42,44,50,54,56-89,96-99,108-109,116,156,187-191,212-219
+  s_6106a21742b9bc::t_7fd1fd61361ebe 38-39
+  s_6106a21742b9bc::t_799bdd1a8e2699 32
+scripts/link-skills.sh
+  s_6106a21742b9bc::t_02d2dfa1b13bbe 55-68
+agents/README.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 12-14,25,29-30
+  s_6106a21742b9bc::t_b64ab5eb82ac22 31
+agents/grok/phoenix-qa-general.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-13
+skills/in-progress/qa/references/team.md
+  s_6106a21742b9bc::t_bab0cefe23d706 17
+  s_6106a21742b9bc::t_e56f1a761f40b7 37
+  s_6106a21742b9bc::t_1f49cc797e25eb 1-16,18-22,24-34,36,38
+  s_6106a21742b9bc::t_a7d467cf9ff41a 23,35,39
+skills/in-progress/qa/references/phoenix-security-auditor.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-5
+skills/in-progress/qa/references/phoenix-qa-general.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-7
+evals/fixtures/kiwi/.gitignore
+  s_6106a21742b9bc::t_ef3f3fa73e0a51 1-3
+research/kiwi-qa-certification.md
+  s_6106a21742b9bc::t_799bdd1a8e2699 3,77
+  s_6106a21742b9bc::t_e5d477ee697719 17,32,96-97,111-112
+  s_6106a21742b9bc::t_5434f6a908538b 1-2,4-16,18-31,33-76,78-95,98-110,113-142
+skills/in-progress/qa/references/test-generation.md
+  s_6106a21742b9bc::t_c7fcc3ad5ba53f 1,3,7,9
+agents/codex/phoenix-qa-general.toml
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-12
+evals/cases.json
+  s_6106a21742b9bc::t_ef3f3fa73e0a51 31-41
+evals/fixtures/kiwi/package.json
+  s_6106a21742b9bc::t_ef3f3fa73e0a51 1-5
+agents/codex/phoenix-qa-summarizer.toml
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-12
+agents/pi/phoenix-qa-general.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-13
+skills/in-progress/qa/references/coverage-audit.md
+  s_6106a21742b9bc::t_c7fcc3ad5ba53f 3,15,26
+  s_6106a21742b9bc::t_a181ca85434c4c 18
+  s_6106a21742b9bc::t_e0459d5eb723b0 16-17
+agents/phoenix-qa-summarizer.md
+  s_6106a21742b9bc::t_373163604552d8 1-13
+agents/phoenix-qa-general.md
+  s_6106a21742b9bc::t_373163604552d8 1-13
+install.sh
+  s_6106a21742b9bc::t_02d2dfa1b13bbe 154-162,403
+  s_6106a21742b9bc::t_e56f1a761f40b7 392-393,433,458,474
+evals/fixtures/kiwi/quote.spec.cjs
+  s_6106a21742b9bc::t_ef3f3fa73e0a51 1-24
+agents/phoenix-qa-automation.md
+  s_6106a21742b9bc::t_373163604552d8 1-13
+agents/qwen/phoenix-qa-automation.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-13
+evals/fixtures/kiwi/contract.md
+  s_6106a21742b9bc::t_ef3f3fa73e0a51 1-14
+skills/in-progress/qa/assets/qa-review.schema.json
+  s_6106a21742b9bc::t_ceae04e869180e 1-173
+agents/pi/phoenix-qa-automation.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-13
+skills/engineering/factory/scripts/factory.py
+  s_6106a21742b9bc::t_02d2dfa1b13bbe 156-157,159
+  s_6106a21742b9bc::t_5605c8c3234c2b 343,372,425
+  s_6106a21742b9bc::t_7562e29ba2adc6 15,361-371,426
+  s_6106a21742b9bc::t_e56f1a761f40b7 27
+  s_6106a21742b9bc::t_d022b8bc058874 421,424,440
+  s_6106a21742b9bc::t_0e86d7d036b7c2 344-345
+scripts/sync-agents.py
+  s_6106a21742b9bc::t_e56f1a761f40b7 35-36,39,70-74,86
+  s_6106a21742b9bc::t_6cac2b0e7fe991 25-34,37-38
+skills/in-progress/qa/references/phoenix-accessibility-auditor.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-5
+agents/pi/phoenix-qa-summarizer.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-3,5-13
+  s_6106a21742b9bc::t_6cac2b0e7fe991 4
+skills/in-progress/qa/references/phoenix-web-performance-auditor.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-5
+skills/in-progress/qa/assets/qa-report.schema.json
+  s_6106a21742b9bc::t_ceae04e869180e 3,7-19,53,410-426
+skills/in-progress/qa/SKILL.md
+  s_6106a21742b9bc::t_373163604552d8 3,6,10,12,14,16,18,20,22,26,28,30,34,36,38,40,44,48,50
+  s_6106a21742b9bc::t_bab0cefe23d706 24
+  s_6106a21742b9bc::t_6cac2b0e7fe991 32
+  s_6106a21742b9bc::t_02d2dfa1b13bbe 8
+  s_6106a21742b9bc::t_1fd82318d5e76b 42,46
+evals/README.md
+  s_6106a21742b9bc::t_bacf68bbec40fc 41-54
+  s_6106a21742b9bc::t_d11219ceef00e0 55
+  s_6106a21742b9bc::t_e934c1c83fdb23 3,24,29-31,33-34,38-39
+  s_6106a21742b9bc::t_feac46b34b534e 32,35-37,40
+agents/codex/phoenix-qa-automation.toml
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-12
+agents/grok/phoenix-qa-summarizer.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-13
+.claude-plugin/plugin.json
+  s_6106a21742b9bc::t_e56f1a761f40b7 14-17
+agents/grok/phoenix-qa-automation.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-13
+evals/fixtures/kiwi/test_app.py
+  s_6106a21742b9bc::t_ef3f3fa73e0a51 1-41
+skills/in-progress/qa/references/input-and-report.md
+  s_6106a21742b9bc::t_d022b8bc058874 27
+  s_6106a21742b9bc::t_7562e29ba2adc6 53
+  s_6106a21742b9bc::t_c7fcc3ad5ba53f 5,15,34,54-60
+  s_6106a21742b9bc::t_665676b7036ab2 6-7,47,52
+README.md
+  s_6106a21742b9bc::t_799bdd1a8e2699 33,101,144,154,165,187-194,206,214,305,307-309
+  s_6106a21742b9bc::t_e56f1a761f40b7 185-186
+agents/qwen/phoenix-qa-general.md
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-13
+agents/qwen/phoenix-qa-summarizer.md
+  s_6106a21742b9bc::t_6cac2b0e7fe991 4
+  s_6106a21742b9bc::t_e56f1a761f40b7 1-3,5-13
+skills/in-progress/qa/references/tool-selection.md
+  s_6106a21742b9bc::t_c7fcc3ad5ba53f 8
+  s_6106a21742b9bc::t_e934c1c83fdb23 13
+evals/fixtures/kiwi/contract-api.md
+  s_6106a21742b9bc::t_4e83afa4676801 1-8
+evals/fixtures/kiwi/package-lock.json
+  s_6106a21742b9bc::t_572f166ba563ce 1-57
+evals/fixtures/kiwi/playwright.api.config.cjs
+  s_6106a21742b9bc::t_551188a2614fe8 1-2
+evals/fixtures/kiwi/quote.api.spec.cjs
+  s_6106a21742b9bc::t_187677e762b692 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cf53031cbc52d038d5f562fe85779e008032f0b8",
+  "prompts": {},
+  "sessions": {
+    "s_6106a21742b9bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2920d-3a64-7621-a288-8fc0e567ed95",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
