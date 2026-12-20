@@ -1,6 +1,6 @@
 # Kiwi — QA certification plan
 
-**Status:** Implemented in the working tree on 20 December 2026; validation results and remaining live-harness limitations are recorded below.
+**Status:** Historical implementation plan from 20 December 2026. The factory runner described here has since been replaced by [phoenixtw-task-to-pr](../skills/engineering/phoenixtw-task-to-pr/SKILL.md); Kiwi's portable QA validator remains active.
 
 ## 1. Objective
 
@@ -14,7 +14,7 @@ Only CERTIFIED permits the QA gate to pass. When a confirmed blocking failure an
 
 ## 2. Reuse decisions
 
-The [current QA skill](../skills/in-progress/qa/SKILL.md) already defines scenario IDs, coverage auditing, executable checks, artifact retention, issue reporting and fail-closed readiness. Retain those contracts. The [existing factory verifier](../skills/engineering/factory/scripts/factory.py) already validates report shape, blueprint identity, candidate state, scenario completeness, successful executions and evidence hashes. Extend that verifier for independent review where needed.
+The [QA skill](../skills/in-progress/qa/SKILL.md) already defines scenario IDs, coverage auditing, executable checks, artifact retention, issue reporting and fail-closed readiness. Retain those contracts. The former factory verifier already validated report shape, blueprint identity, candidate state, scenario completeness, successful executions and evidence hashes. Extend that verifier for independent review where needed.
 
 Skill discovery was performed with `npx skills find` for Playwright automation, QA test planning, API integration testing, Playwright CLI, Playwright best practices and QA sign-off. These are the choices for the pilot.
 

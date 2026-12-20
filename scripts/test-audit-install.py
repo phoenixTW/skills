@@ -153,15 +153,17 @@ class AuditInstallTest(unittest.TestCase):
         self.assertTrue((skills / "incident-response/references/postmortem-template.md").is_file())
         self.assertTrue((skills / "show-me-your-work/scripts/log.sh").is_file())
 
-    def test_factory_installs_runner_and_companion_skills(self):
-        home, result = self.run_cli("--skill", "factory", "--agent", "claude-code")
+    def test_task_to_pr_installs_workflow_and_companion_skills(self):
+        home, result = self.run_cli("--skill", "phoenixtw-task-to-pr", "--agent", "claude-code")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         skills = home / ".claude/skills"
         self.assertEqual({p.name for p in skills.iterdir()}, {
-            "factory", "blueprint", "coding-standards", "refactoring", "tdd", "codebase-design",
-            "code-simplification", "code-review", "qa", "pr", "accessibility-engineering", "performance-optimization",
+            "phoenixtw-task-to-pr", "create-worktree", "blueprint", "implement", "coding-standards",
+            "refactoring", "tdd", "codebase-design", "code-simplification", "code-review", "critique",
+            "github-review", "qa", "pr", "accessibility-engineering", "performance-optimization",
         })
-        self.assertTrue((skills / "factory/scripts/factory.py").is_file())
+        for reference in ("dispatch.md", "github-loop.md"):
+            self.assertTrue((skills / "phoenixtw-task-to-pr/references" / reference).is_file())
         self.assertTrue((skills / "qa/assets/qa-report.schema.json").is_file())
         self.assertTrue((skills / "qa/assets/qa-review.schema.json").is_file())
         self.assertTrue((home / ".claude/agents/phoenix-qa-general.md").is_file())
@@ -188,7 +190,7 @@ class AuditInstallTest(unittest.TestCase):
         _, result = self.run_cli("--skill", "qa", "--agent", "codex")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(path.read_text(), "# Another QA workflow\n")
-        _, result = self.run_cli("--skill", "factory", "--agent", "codex")
+        _, result = self.run_cli("--skill", "phoenixtw-task-to-pr", "--agent", "codex")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(path.read_text(), "# Another QA workflow\n")
         path.write_text("# QA from a blueprint\n")

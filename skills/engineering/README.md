@@ -19,7 +19,7 @@ Reachable only when you type them.
 - **[setup-matt-pocock-skills](./setup-matt-pocock-skills/SKILL.md)**: Matt Pocock's original setup skill (kept as a faithful copy). Prefer `/setup-phoenixtw-skills` for this hub.
 - **[to-spec](./to-spec/SKILL.md)**: Turn the current conversation into a spec and publish it to the issue tracker.
 - **[to-tickets](./to-tickets/SKILL.md)**: Break any plan, spec, or conversation into tracer-bullet tickets with blocking edges.
-- **[factory](./factory/SKILL.md)**: Run a cross-provider software factory from requirements to blueprint, implementation, review, QA and PR.
+- **[phoenixtw-task-to-pr](./phoenixtw-task-to-pr/SKILL.md)**: Turn a task or existing PR into a reviewed, QA-certified PR with Sonnet, Haiku and Codex Terra.
 - **[blueprint](./blueprint/SKILL.md)**: Turn a ticket or requirement into a detailed, plan-only implementation blueprint (never commit) for a fresh `/implement` session.
 - **[implement](./implement/SKILL.md)**: Build the work described by a spec or set of tickets, driving `/tdd` at pre-agreed seams and closing with `/code-review`.
 - **[ship](./ship/SKILL.md)**: Assess release readiness through independent specialist reviews and a rollback plan.

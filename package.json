@@ -23,6 +23,7 @@
     "install.sh",
     "scripts/install-agents.sh",
     "agents/",
+    "commands/",
     "skills/engineering/",
     "skills/productivity/",
     "skills/in-progress/",

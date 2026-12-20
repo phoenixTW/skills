@@ -22,7 +22,7 @@ Use the [installation guide](../README.md#installation) for all five harnesses, 
 | `ship` | `shipping-and-launch` | Code reviewer, security auditor, test engineer |
 | `a11y` | `accessibility-engineering` | Accessibility auditor |
 | `webperf` | `performance-optimization` | Web performance auditor |
-| `qa` / `factory` | QA certification, accessibility and performance workflows | General QA, Automation QA, Summarizer; security, accessibility and performance auditors when triggered |
+| `qa` / `phoenixtw-task-to-pr` | QA certification, accessibility and performance workflows | General QA, Automation QA, Summarizer; security, accessibility and performance auditors when triggered |
 
 Invoke an installed command using your harness's skill syntax. To request an individual specialist, ask for its full name, for example, `Use phoenix-security-auditor to review the authentication flow`. Claude Code marketplace installs namespace these names as `phoenix-skills:phoenix-security-auditor`.
 

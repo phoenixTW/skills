@@ -98,7 +98,7 @@ Enter `1,2` to install for Claude Code and Codex, or `a` for every harness. Inst
 
 #### Install specific skills or harnesses
 
-Use `--skill` to select specific skills and `--agent` to select harnesses without the interactive agent prompt. Both flags can be repeated. Selecting an audit command, Kiwi QA or the factory includes its workflow dependencies and specialist agents.
+Use `--skill` to select specific skills and `--agent` to select harnesses without the interactive agent prompt. Both flags can be repeated. Selecting an audit command, Kiwi QA or `phoenixtw-task-to-pr` includes its workflow dependencies and specialist agents.
 
 For direct GitHub installation:
 
@@ -141,7 +141,7 @@ bash install.sh --interactive
 
 #### Installation locations
 
-Selecting Pi with an audit command, QA or the factory also installs `pi-subagents` through Pi's package manager if it is missing.
+Selecting Pi with an audit command, QA or `phoenixtw-task-to-pr` also installs `pi-subagents` through Pi's package manager if it is missing.
 
 | Harness | Skills directory | Specialist agents | Example invocation |
 | --- | --- | --- | --- |
@@ -180,7 +180,7 @@ npx skills add phoenixTW/skills --list
 npx skills add phoenixTW/skills --skill blueprint -a claude-code -g -y
 ```
 
-The [factory guide](skills/engineering/factory/README.md#install-and-use) includes the exact command for installing the factory with all its required companion skills. Omit `-g` to install at project scope. Use the native plugin or unified installer for specialist agent definitions and automatic dependency selection.
+Use the native plugin or unified installer for specialist agent definitions and automatic companion skill selection.
 
 ### Kiwi QA certification
 
@@ -192,9 +192,15 @@ npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --skill qa --age
 
 For example, invoke `/phoenix-skills:qa Verify invoice CSV export against the acceptance criteria in requirements.md. Include empty results and failed downloads.` Three independent core agents and risk-triggered specialist reviews provide a CERTIFIED, FAILED or BLOCKED verdict with retained evidence and ordered remediation. Skill-only installs include portable role prompts and require a harness capable of independent delegation. See the [QA skill](skills/in-progress/qa/SKILL.md), [agent catalog](agents/README.md), [pilot results](evals/README.md#kiwi-live-qa-pilot) and [implementation plan and research](research/kiwi-qa-plan.md).
 
-### Software factory
+### Task to PR
 
-Use `/phoenix-skills:factory <requirement>` in Claude Code to create a blueprint, implement with TDD and simplification, run independent Codex review, resume the implementation session for fixes, prove the result in fresh QA, and open a GitHub PR after the gates pass. The factory is included in the native plugin and unified installer (`--skill factory --agent claude-code`). See the [factory operator guide](skills/engineering/factory/README.md) for model pins, setup, run artifacts and recovery.
+Use `/phoenix-skills:phoenixtw-task-to-pr <task or PR URL>` in Claude Code. The workflow creates or resumes an isolated branch, implements and opens a PR, then iterates through review, fixes and Kiwi QA. It leaves the verified PR open for you to merge. Install the companion skills and QA agents for both providers:
+
+```bash
+npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --skill phoenixtw-task-to-pr --agent claude-code --agent codex
+```
+
+With the unified installer, invoke `/phoenixtw-task-to-pr`. The workflow requires authenticated Claude Code, Codex and GitHub CLIs plus the separately installed [gstack `/codex` skill](https://github.com/garrytan/gstack). See the [skill](skills/engineering/phoenixtw-task-to-pr/SKILL.md) for model routing and workflow gates. A [TOML command](commands/phoenixtw-task-to-pr.toml) is also supplied for hosts that support that format.
 
 ### Native Codex plugin
 

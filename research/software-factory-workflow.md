@@ -1,5 +1,7 @@
 # Research: packaging a cross-project software factory workflow
 
+Historical research for the retired factory runner. The current workflow is [phoenixtw-task-to-pr](../skills/engineering/phoenixtw-task-to-pr/SKILL.md).
+
 ## Recommendation
 
 Use a **Claude Code plugin distributed through a marketplace** as the installable package, with a **user-invocable `/factory` skill** as the entry point and small deterministic scripts for stage bookkeeping and CLI invocation. A standalone custom command is a good prototype but is too thin as the long-term distribution unit. Keep the orchestrator in Claude Code initially because the requested flow is Claude-session-centric; call Codex CLI explicitly for independent review. Do not rely on a prompt alone to create/resume sessions or guarantee stage ordering.

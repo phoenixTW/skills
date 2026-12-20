@@ -1,0 +1,2 @@
+description = "Take a task or open PR through implementation, review, QA and a merge-ready pull request"
+prompt = "Follow the installed phoenixtw-task-to-pr skill (skills/engineering/phoenixtw-task-to-pr/SKILL.md in the PhoenixTW skills repository) for the supplied task or open PR. Use the task discussed in the conversation if no argument is given. {{args}}"
