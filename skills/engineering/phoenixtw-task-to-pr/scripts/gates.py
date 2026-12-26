@@ -108,9 +108,17 @@ def base_drift(run):
     return {"moved": True, "overlap": sorted(overlap)}
 
 
-def fetch_base(run):
+def base_parts(run):
+    """Split the base ref into its configured remote, if any, and its branch."""
     remote, _, branch = run["repo"]["base_ref"].partition("/")
     if branch and remote in git(run["repo"]["path"], "remote").split():
+        return remote, branch
+    return "", run["repo"]["base_ref"]
+
+
+def fetch_base(run):
+    remote, branch = base_parts(run)
+    if remote:
         git(run["repo"]["path"], "fetch", "-q", remote, branch, check=False)
 
 
@@ -249,22 +257,28 @@ def pr_checks(run):
     return bucketed(checks)
 
 
-def other_commit(run):
-    """Return why the PR cannot be shown to hold this commit, or None."""
-    result, problem = ask_gh(run, "view", "headRefOid")
+def unfit_pr(run):
+    """Return why the PR cannot be shown to merge this commit, or None."""
+    result, problem = ask_gh(run, "view", "headRefOid,state,baseRefName")
     if problem:
         return ci_outcome("unknown", problem)
     try:
-        shown = json.loads(result.stdout)["headRefOid"]
+        view = json.loads(result.stdout)
+        shown, state, target = view["headRefOid"], view["state"], view["baseRefName"]
     except (ValueError, TypeError, KeyError):
         return gh_error(result) if result.returncode else ci_outcome("unknown", "unexpected gh output")
-    return None if shown == head(run["repo"]["worktree"]) else ci_outcome("unknown", f"the PR shows {str(shown)[:12]}")
+    if shown != head(run["repo"]["worktree"]):
+        return ci_outcome("unknown", f"the PR shows {str(shown)[:12]}")
+    if state == "CLOSED":
+        return ci_outcome("unknown", "the PR is closed")
+    base = base_parts(run)[1]
+    return None if target == base else ci_outcome("unknown", f"the PR targets {target}, not {base}")
 
 
 def ci(run):
     """Ask gh for the state of the recorded PR's checks on this commit."""
     outcome = pr_checks(run)
-    return outcome if outcome["state"] == "unknown" else other_commit(run) or outcome
+    return outcome if outcome["state"] == "unknown" else unfit_pr(run) or outcome
 
 
 def live_publication(run):

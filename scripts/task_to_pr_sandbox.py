@@ -95,7 +95,8 @@ if sys.argv[1:3] == ["pr", "view"]:
     shown = plan.get("pr_head") or subprocess.run(
         ["git", "--git-dir", str(stage / "origin.git"), "rev-parse", f"refs/heads/{branch}"],
         capture_output=True, text=True, check=True).stdout.strip()
-    print(plan.get("view_raw", json.dumps({"headRefOid": shown})))
+    view = {"headRefOid": shown, "state": plan.get("pr_state", "OPEN"), "baseRefName": plan.get("pr_base", "main")}
+    print(plan.get("view_raw", json.dumps(view)))
     sys.exit(0)
 if "stderr" in plan:
     print(plan["stderr"], file=sys.stderr)
