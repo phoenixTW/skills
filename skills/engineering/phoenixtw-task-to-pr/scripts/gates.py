@@ -1,0 +1,226 @@
+"""Git facts, evidence freshness and completion gates for a run record."""
+
+import hashlib
+import subprocess
+from pathlib import Path
+
+import policy
+
+
+BLOCKING_PRIORITIES = ("P0", "P1")
+
+
+def git(path, *args, check=True):
+    result = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True)
+    if result.returncode:
+        if check:
+            raise policy.PolicyError(f"git {' '.join(args)}: {result.stderr.strip()}")
+        return ""
+    return result.stdout.strip()
+
+
+def file_sha(path):
+    path = Path(path)
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+
+
+def head(path):
+    return git(path, "rev-parse", "HEAD")
+
+
+def tree(path):
+    return git(path, "rev-parse", "HEAD^{tree}")
+
+
+def dirty(path, untracked=True):
+    mode = "--untracked-files=all" if untracked else "--untracked-files=no"
+    result = subprocess.run(["git", "-C", str(path), "status", "--porcelain", "--no-renames", "-z", mode],
+                            capture_output=True, text=True, check=True)
+    return [entry[3:] for entry in result.stdout.split("\0") if entry]
+
+
+def names(path, *args):
+    return [name for name in git(path, "diff", "--name-only", "--no-renames", "-z", *args).split("\0") if name]
+
+
+def commits_ahead(path, base_sha):
+    return int(git(path, "rev-list", "--count", f"{base_sha}..HEAD"))
+
+
+def changed_files(path, base_sha):
+    """Changed lines per path since the task forked, including uncommitted work."""
+    fork = git(path, "merge-base", base_sha, "HEAD")
+    changes = {}
+    for entry in git(path, "diff", "--numstat", "--no-renames", "-z", fork).split("\0"):
+        if entry:
+            added, removed, name = entry.split("\t", 2)
+            changes[name] = sum(int(count) for count in (added, removed) if count != "-")
+    for name in git(path, "ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+        if name:
+            changes[name] = len((Path(path) / name).read_bytes().splitlines())
+    return sorted(changes.items())
+
+
+def base_drift(run):
+    """Report whether the base moved and which task files it also changed."""
+    worktree = run["repo"]["worktree"]
+    pinned = run["repo"]["base_sha"]
+    tip = git(run["repo"]["path"], "rev-parse", "--verify", "-q", run["repo"]["base_ref"], check=False)
+    if not tip or tip == pinned or not worktree:
+        return {"moved": bool(tip and tip != pinned), "overlap": []}
+    fork = git(worktree, "merge-base", pinned, "HEAD")
+    overlap = set(names(worktree, pinned, tip)) & set(names(worktree, fork, "HEAD"))
+    return {"moved": True, "overlap": sorted(overlap)}
+
+
+def fetch_base(run):
+    remote, _, branch = run["repo"]["base_ref"].partition("/")
+    if branch and remote in git(run["repo"]["path"], "remote").split():
+        git(run["repo"]["path"], "fetch", "-q", remote, branch, check=False)
+
+
+def scope_current(run):
+    scope = run["scope"]
+    if not scope.get("sha256"):
+        return False
+    blueprint = scope["blueprint"]
+    return not blueprint["path"] or file_sha(blueprint["path"]) == blueprint["sha256"]
+
+
+def approved(run):
+    return scope_current(run) and run["approval"]["scope_sha256"] == run["scope"]["sha256"]
+
+
+def fingerprint(run):
+    return {"tree": tree(run["repo"]["worktree"]), "scope_sha256": run["scope"].get("sha256", ""),
+            "base_sha": run["repo"]["base_sha"]}
+
+
+def is_fresh(run, evidence):
+    worktree = run["repo"]["worktree"]
+    return (scope_current(run) and evidence["fingerprint"] == fingerprint(run) and not dirty(worktree)
+            and not base_drift(run)["overlap"])
+
+
+def review_passes(run, evidence):
+    if evidence["verdict"] == "clean":
+        return True
+    findings = {finding["id"]: finding for finding in run["findings"]}
+
+    def settled(finding):
+        agreed = finding.get("challenge", {}).get("agreed") is True
+        return finding["status"] == "rejected" and (agreed or finding.get("severity") not in BLOCKING_PRIORITIES)
+
+    return bool(evidence["finding_ids"]) and all(settled(findings[key]) for key in evidence["finding_ids"])
+
+
+def evidence_state(run, gate):
+    evidence = run["evidence"][gate]
+    if not evidence or not run["repo"]["worktree"]:
+        return "pending"
+    if not is_fresh(run, evidence):
+        return "stale"
+    if gate == "qa" and evidence["head"] != head(run["repo"]["worktree"]):
+        return "stale"
+    passed = {"checks": lambda: evidence["passed"],
+              "review": lambda: review_passes(run, evidence),
+              "qa": lambda: evidence["verdict"] == "CERTIFIED"}[gate]()
+    return "done" if passed else "failed"
+
+
+def remote_head(run):
+    listing = git(run["repo"]["worktree"], "ls-remote", run["repo"]["push_remote"],
+                  f"refs/heads/{run['repo']['branch']}", check=False)
+    return listing.split("\t")[0] if listing else ""
+
+
+def publication(run):
+    """Return the publish state and the local, recorded and remote heads."""
+    local = head(run["repo"]["worktree"])
+    recorded = run["pr"]["head"]
+    remote = remote_head(run) if recorded else ""
+    state = "done" if local == recorded == remote else ("stale" if recorded else "pending")
+    return state, (local, recorded, remote)
+
+
+def plan_done(run):
+    name = run["profile"].get("name")
+    has_blueprint = bool(run["scope"].get("blueprint", {}).get("path"))
+    return approved(run) and bool(name) and (name != "critical" or has_blueprint)
+
+
+def implemented(run):
+    evidence = run["evidence"]["implement"]
+    worktree = run["repo"]["worktree"]
+    return bool(worktree and evidence and evidence["scope_sha256"] == run["scope"].get("sha256")
+                and commits_ahead(worktree, run["repo"]["base_sha"]))
+
+
+def stages(run):
+    """Derive every required stage's state from recorded evidence."""
+    required = policy.GATES[run["profile"].get("name") or "standard"]
+    worktree = run["repo"]["worktree"]
+    states = {
+        "plan": "done" if plan_done(run) else "pending",
+        "isolate": "done" if worktree and Path(worktree).is_dir() else "pending",
+        "implement": "done" if implemented(run) else "pending",
+    }
+    for gate in ("checks", "review", "qa"):
+        if gate in required:
+            states[gate] = evidence_state(run, gate)
+    if not run["repo"]["local"]:
+        states["publish"] = publication(run)[0] if worktree else "pending"
+    return states
+
+
+def next_stage(states):
+    return next((stage for stage, state in states.items() if state != "done"), "finish")
+
+
+def profile_failures(run, rules):
+    profile = run["profile"]
+    changes = changed_files(run["repo"]["worktree"], run["repo"]["base_sha"])
+    recommended, signals = policy.recommend_profile(rules, changes, profile["flags"])
+    order = policy.PROFILES.index
+    lowered = profile["overridden"] and order(profile["name"]) < order(profile["recommended"])
+    if order(recommended) <= order(profile["name"]) or (lowered and recommended != "critical"):
+        return []
+    detail = ", ".join(signal.replace(":", " ", 1) for signal in signals) or "diff size"
+    return [f"profile must rise to {recommended}: {detail}"]
+
+
+def gate_failures(run, rules):
+    """List every reason this run cannot be reported as complete."""
+    failures = [f"blocked: {blocker}" for blocker in run["blockers"]]
+    if not scope_current(run):
+        return failures + ["missing: current scope"]
+    if not approved(run):
+        failures.append("missing: approval of the current scope")
+    if not run["profile"].get("name"):
+        return failures + ["missing: profile"]
+    worktree = run["repo"]["worktree"]
+    if not worktree:
+        return failures + ["missing: isolated worktree"]
+    failures += profile_failures(run, rules)
+    if not implemented(run):
+        failures.append("missing: implement")
+    if dirty(worktree):
+        failures.append(f"uncommitted changes: {', '.join(dirty(worktree))}")
+    overlap = base_drift(run)["overlap"]
+    if overlap:
+        failures.append(f"base moved on task files: {', '.join(overlap)}; merge it and refresh the base")
+    for gate in policy.GATES[run["profile"]["name"]]:
+        if gate == "blueprint":
+            if not run["scope"]["blueprint"]["path"]:
+                failures.append("missing: blueprint")
+            continue
+        state = evidence_state(run, gate)
+        if state != "done":
+            failures.append(f"{'missing' if state == 'pending' else state}: {gate}")
+    failures += [f"open finding: {finding['id']}" for finding in run["findings"] if finding["status"] == "open"]
+    if not run["repo"]["local"]:
+        state, (local, recorded, remote) = publication(run)
+        if state != "done":
+            failures.append(f"PR head mismatch: local {local}, recorded {recorded or 'none'}, "
+                            f"remote {remote or 'none'}")
+    return failures

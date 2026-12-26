@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "reviewed_head", "findings"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["clean", "findings"]},
+    "reviewed_head": {"type": "string"},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "axis", "location", "trigger", "consequence", "fix"],
+        "properties": {
+          "severity": {"type": "string", "enum": ["P0", "P1", "P2", "P3"]},
+          "axis": {"type": "string", "enum": ["Standards", "Spec"]},
+          "location": {"type": "string"},
+          "trigger": {"type": "string"},
+          "consequence": {"type": "string"},
+          "fix": {"type": "string"}
+        }
+      }
+    }
+  }
+}
