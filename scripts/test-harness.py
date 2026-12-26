@@ -122,7 +122,7 @@ class ReviewTest(Flow):
     def test_rejected_minor_finding_passes_without_another_round(self):
         self.review(verdict="findings", findings=[FINDING])
         blocked = self.box.refused("gate")
-        self.box.ok("finding", "--id", "F1", "--status", "rejected", "--evidence", "app.py:1 already returns 3")
+        self.box.ok("finding", "--finding", "F1", "--status", "rejected", "--evidence", "app.py:1 already returns 3")
         self.box.publish()
 
         self.box.ok("gate")
@@ -132,7 +132,7 @@ class ReviewTest(Flow):
 
     def test_rejected_serious_finding_needs_a_second_reviewer(self):
         self.review(verdict="findings", findings=[{**FINDING, "severity": "P1"}])
-        self.box.ok("finding", "--id", "F1", "--status", "rejected", "--evidence", "guarded")
+        self.box.ok("finding", "--finding", "F1", "--status", "rejected", "--evidence", "guarded")
         self.box.publish()
         alone = self.box.refused("gate")
 
@@ -145,7 +145,7 @@ class ReviewTest(Flow):
 
     def test_refuted_challenge_reopens_the_finding(self):
         self.review(verdict="findings", findings=[{**FINDING, "severity": "P0"}])
-        self.box.ok("finding", "--id", "F1", "--status", "rejected", "--evidence", "guarded")
+        self.box.ok("finding", "--finding", "F1", "--status", "rejected", "--evidence", "guarded")
 
         self.box.fake(codex={"verdict": "findings", "findings": [{**FINDING, "severity": "P0"}]})
         self.box.ok("dispatch", "--role", "review", "--challenge", "F1")
@@ -158,7 +158,7 @@ class ReviewTest(Flow):
             self.review(verdict="findings", findings=[FINDING])
             self.box.fake(claude={"write": {"app.py": f"value = {value}\n"}})
             self.box.ok("dispatch", "--role", "implement", "--fixes", "review")
-            self.box.ok("finding", "--id", "F1", "--status", "fixed", "--evidence", "changed app.py")
+            self.box.ok("finding", "--finding", "F1", "--status", "fixed", "--evidence", "changed app.py")
             self.box.commit({})
 
         implementers = [model for model in models(self.box)[1:] if model.startswith("claude")]
@@ -169,7 +169,7 @@ class ReviewTest(Flow):
     def test_fourth_reopening_blocks_the_run(self):
         for _ in range(4):
             self.review(verdict="findings", findings=[FINDING])
-            self.box.ok("finding", "--id", "F1", "--status", "fixed", "--evidence", "claimed")
+            self.box.ok("finding", "--finding", "F1", "--status", "fixed", "--evidence", "claimed")
         self.review(verdict="findings", findings=[FINDING])
 
         result = self.review(verdict="clean")

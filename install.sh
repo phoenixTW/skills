@@ -389,7 +389,7 @@ install_selection() {
       ship) required_dependencies=(shipping-and-launch) ;;
       a11y) required_dependencies=(accessibility-engineering) ;;
       webperf) required_dependencies=(performance-optimization) ;;
-      phoenixtw-task-to-pr) required_dependencies=(create-worktree blueprint implement coding-standards refactoring tdd codebase-design code-simplification code-review critique github-review qa pr accessibility-engineering performance-optimization) ;;
+      phoenixtw-task-to-pr) required_dependencies=(create-worktree blueprint context-engineering coding-standards refactoring tdd codebase-design code-simplification code-review critique github-review qa pr accessibility-engineering performance-optimization) ;;
       qa) required_dependencies=(accessibility-engineering performance-optimization) ;;
       incident-response) required_dependencies=(triage diagnosing-bugs tdd codebase-design coding-standards code-review blast-radius correct pr show-me-your-work unslop) ;;
       show-me-your-work) required_dependencies=(unslop) ;;

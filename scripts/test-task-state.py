@@ -232,7 +232,7 @@ class BriefAndRouteTest(unittest.TestCase):
         box.commit({"app.py": "value = 2\n"})
         box.ok("finding", "--add", "OPEN-DETAIL", "--gate", "feedback")
         box.ok("finding", "--add", "REJECTED-DETAIL", "--gate", "feedback")
-        box.ok("finding", "--id", "F2", "--status", "rejected", "--evidence", "guarded at app.py:1")
+        box.ok("finding", "--finding", "F2", "--status", "rejected", "--evidence", "guarded at app.py:1")
         box.config.write_text(json.dumps({"budgets": {"brief_chars": 500}}))
 
         result = box.run("brief", "--role", "implement_routine", "--note", "OPTIONAL-NOTE")

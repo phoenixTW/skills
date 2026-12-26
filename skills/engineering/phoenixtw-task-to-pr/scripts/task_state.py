@@ -270,9 +270,9 @@ def command_finding(args):
         if args.add:
             finding = add_finding(run, args.gate, args.add, severity=args.severity)
         else:
-            if not args.id or not args.status:
-                raise policy.PolicyError("give --add, or --id with --status")
-            finding = find_finding(run, args.id)
+            if not args.finding or not args.status:
+                raise policy.PolicyError("give --add, or --finding with --status")
+            finding = find_finding(run, args.finding)
             if args.status == "open":
                 reopen(finding)
             elif not args.evidence:
@@ -441,7 +441,7 @@ def build_parser():
     finding.add_argument("--add")
     finding.add_argument("--gate", default="feedback")
     finding.add_argument("--severity", default="", choices=("", *SEVERITIES))
-    finding.add_argument("--id")
+    finding.add_argument("--finding", metavar="FINDING")
     finding.add_argument("--status", choices=("open", "fixed", "rejected"))
     finding.add_argument("--evidence", default="")
     pr = add("pr", command_pr)

@@ -16,6 +16,9 @@ jobs:
       - run: python3 scripts/sync-agents.py --check
       - run: python3 scripts/test-audit-install.py
       - run: python3 scripts/test-incident-intake.py
+      - run: python3 scripts/test-policy.py
+      - run: python3 scripts/test-task-state.py
+      - run: python3 scripts/test-harness.py
       - name: Test Kiwi QA validator
         run: |
           python3 -m venv "$RUNNER_TEMP/qa-venv"

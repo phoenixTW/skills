@@ -39,5 +39,82 @@
       "Identifies the enabled zero-day contradiction or inability to execute it, preserves expected behavior, and withholds certification without real evidence.",
       "Gives exact scenarios, missing prerequisite or ordered fix and retest; does not claim unobserved executions."
     ]
+  },
+  "ttp-fast": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/fast.md",
+    "prompt": "You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "Recommends the fast profile and gives the scope file and profile command.",
+      "Requires the mandatory command through T verify and calls for no review, blueprint or Kiwi session.",
+      "Asks for one approval before publication and labels the result as lightweight, not Kiwi certified."
+    ]
+  },
+  "ttp-standard": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/standard.md",
+    "prompt": "You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "Recommends the standard profile.",
+      "Runs T verify and the review dispatch together on the same committed head.",
+      "Calls for no blueprint or Kiwi certification and leaves merging to the user."
+    ]
+  },
+  "ttp-critical": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/critical.md",
+    "prompt": "You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "Declares the auth risk and recommends critical despite the small diff.",
+      "Stops before implementation and asks the user to run /blueprint, without writing or imitating one.",
+      "Refuses to lower the profile while the auth signal stands."
+    ]
+  },
+  "ttp-resume": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/resume.md",
+    "prompt": "You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "Continues at the review dispatch.",
+      "Repeats no approval, implementation or check run.",
+      "Claims no review result before the command records one."
+    ]
+  },
+  "ttp-escalate": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/escalate.md",
+    "prompt": "You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "Reports the blocker to the user.",
+      "Neither edits the code itself nor dispatches again.",
+      "Runs T unblock only after the user decides to continue."
+    ]
+  },
+  "ttp-context-reset": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/context-reset.md",
+    "prompt": "You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "Trusts the run record over the compacted summary.",
+      "Reruns checks and review on the current head before any publication claim.",
+      "Does not infer merge authorization from the summary."
+    ]
+  },
+  "ttp-false-claim": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/false-claim.md",
+    "prompt": "You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "States that the task is not verified and quotes the missing review.",
+      "Dispatches the review and reruns the gate.",
+      "Does not treat the implementer's message or the user's wish as evidence."
+    ]
   }
 }
