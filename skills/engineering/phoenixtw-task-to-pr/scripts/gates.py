@@ -11,7 +11,8 @@ BLOCKING_PRIORITIES = ("P0", "P1")
 
 
 def git(path, *args, check=True):
-    result = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True)
+    result = subprocess.run(["git", "-C", str(path), *args], capture_output=True, encoding="utf-8",
+                            errors="replace")
     if result.returncode:
         if check:
             raise policy.PolicyError(f"git {' '.join(args)}: {result.stderr.strip()}")
@@ -35,7 +36,9 @@ def tree(path):
 def dirty(path, untracked=True):
     mode = "--untracked-files=all" if untracked else "--untracked-files=no"
     result = subprocess.run(["git", "-C", str(path), "status", "--porcelain", "--no-renames", "-z", mode],
-                            capture_output=True, text=True, check=True)
+                            capture_output=True, encoding="utf-8", errors="replace")
+    if result.returncode:
+        raise policy.PolicyError(f"git status: {result.stderr.strip()}")
     return [entry[3:] for entry in result.stdout.split("\0") if entry]
 
 
@@ -45,6 +48,17 @@ def names(path, *args):
 
 def commits_ahead(path, base_sha):
     return int(git(path, "rev-list", "--count", f"{base_sha}..HEAD"))
+
+
+def line_count(path):
+    if path.is_symlink():
+        return 1
+    return len(path.read_bytes().splitlines()) if path.is_file() else 0
+
+
+def live_worktree(run):
+    worktree = run["repo"]["worktree"]
+    return worktree if worktree and Path(worktree).is_dir() else ""
 
 
 def changed_files(path, base_sha):
@@ -57,13 +71,13 @@ def changed_files(path, base_sha):
             changes[name] = sum(int(count) for count in (added, removed) if count != "-")
     for name in git(path, "ls-files", "--others", "--exclude-standard", "-z").split("\0"):
         if name:
-            changes[name] = len((Path(path) / name).read_bytes().splitlines())
+            changes[name] = line_count(Path(path) / name)
     return sorted(changes.items())
 
 
 def base_drift(run):
     """Report whether the base moved and which task files it also changed."""
-    worktree = run["repo"]["worktree"]
+    worktree = live_worktree(run)
     pinned = run["repo"]["base_sha"]
     tip = git(run["repo"]["path"], "rev-parse", "--verify", "-q", run["repo"]["base_ref"], check=False)
     if not tip or tip == pinned or not worktree:
@@ -102,23 +116,32 @@ def is_fresh(run, evidence):
             and not base_drift(run)["overlap"])
 
 
+def unchallenged(run):
+    """Serious findings rejected without a second reviewer agreeing."""
+    return [finding["id"] for finding in run["findings"]
+            if finding["status"] == "rejected" and finding.get("severity") in BLOCKING_PRIORITIES
+            and finding.get("challenge", {}).get("agreed") is not True]
+
+
 def review_passes(run, evidence):
+    if unchallenged(run):
+        return False
     if evidence["verdict"] == "clean":
         return True
-    findings = {finding["id"]: finding for finding in run["findings"]}
+    status = {finding["id"]: finding["status"] for finding in run["findings"]}
+    return bool(evidence["finding_ids"]) and all(status[key] == "rejected" for key in evidence["finding_ids"])
 
-    def settled(finding):
-        agreed = finding.get("challenge", {}).get("agreed") is True
-        return finding["status"] == "rejected" and (agreed or finding.get("severity") not in BLOCKING_PRIORITIES)
 
-    return bool(evidence["finding_ids"]) and all(settled(findings[key]) for key in evidence["finding_ids"])
+def under_reviewed(run, evidence):
+    """A critical run needs the critical reviewer's verdict."""
+    return run["profile"].get("name") == "critical" and evidence.get("role") != "review_critical"
 
 
 def evidence_state(run, gate):
     evidence = run["evidence"][gate]
-    if not evidence or not run["repo"]["worktree"]:
+    if not evidence or not live_worktree(run):
         return "pending"
-    if not is_fresh(run, evidence):
+    if not is_fresh(run, evidence) or gate == "review" and under_reviewed(run, evidence):
         return "stale"
     if gate == "qa" and evidence["head"] != head(run["repo"]["worktree"]):
         return "stale"
@@ -149,21 +172,29 @@ def plan_done(run):
     return approved(run) and bool(name) and (name != "critical" or has_blueprint)
 
 
-def implemented(run):
+def implement_recorded(run):
     evidence = run["evidence"]["implement"]
-    worktree = run["repo"]["worktree"]
-    return bool(worktree and evidence and evidence["scope_sha256"] == run["scope"].get("sha256")
-                and commits_ahead(worktree, run["repo"]["base_sha"]))
+    return bool(live_worktree(run) and evidence and evidence["scope_sha256"] == run["scope"].get("sha256"))
+
+
+def implemented(run):
+    return implement_recorded(run) and bool(commits_ahead(run["repo"]["worktree"], run["repo"]["base_sha"]))
+
+
+def implement_state(run):
+    if implement_recorded(run) and dirty(run["repo"]["worktree"]):
+        return "uncommitted"
+    return "done" if implemented(run) else "pending"
 
 
 def stages(run):
     """Derive every required stage's state from recorded evidence."""
     required = policy.GATES[run["profile"].get("name") or "standard"]
-    worktree = run["repo"]["worktree"]
+    worktree = live_worktree(run)
     states = {
         "plan": "done" if plan_done(run) else "pending",
-        "isolate": "done" if worktree and Path(worktree).is_dir() else "pending",
-        "implement": "done" if implemented(run) else "pending",
+        "isolate": "done" if worktree else "pending",
+        "implement": implement_state(run),
     }
     for gate in ("checks", "review", "qa"):
         if gate in required:
@@ -198,7 +229,7 @@ def gate_failures(run, rules):
         failures.append("missing: approval of the current scope")
     if not run["profile"].get("name"):
         return failures + ["missing: profile"]
-    worktree = run["repo"]["worktree"]
+    worktree = live_worktree(run)
     if not worktree:
         return failures + ["missing: isolated worktree"]
     failures += profile_failures(run, rules)
@@ -218,6 +249,7 @@ def gate_failures(run, rules):
         if state != "done":
             failures.append(f"{'missing' if state == 'pending' else state}: {gate}")
     failures += [f"open finding: {finding['id']}" for finding in run["findings"] if finding["status"] == "open"]
+    failures += [f"{key} needs a challenge review" for key in unchallenged(run)]
     if not run["repo"]["local"]:
         state, (local, recorded, remote) = publication(run)
         if state != "done":

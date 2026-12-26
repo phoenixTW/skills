@@ -71,11 +71,12 @@ class ProfileFlowTest(Flow):
         box.publish()
 
         output = box.ok("gate")
+        box.git("commit", "--amend", "-qm", "reworded")
+        amended = box.status()["stages"]
 
         self.assertIn("gate passed: Kiwi CERTIFIED", output)
         self.assertEqual(models(box), ["claude-opus-5-6", "gpt-6.3-astra", "claude-opus-5-6"])
-        box.git("commit", "--amend", "-qm", "reworded")
-        self.assertEqual((box.status()["stages"]["checks"], box.status()["stages"]["qa"]), ("done", "stale"))
+        self.assertEqual((amended["checks"], amended["qa"]), ("done", "stale"))
 
     def test_critical_without_blueprint_stops_before_implementation(self):
         box = Sandbox(self)
@@ -111,12 +112,12 @@ class ReviewTest(Flow):
         cases = ({"raw": "looks good to me"}, {"head": "0" * 40}, {"verdict": "clean", "findings": [FINDING]},
                  {"verdict": "findings", "findings": []}, {"write": {"app.py": "value = 9\n"}}, {"exit": 1})
 
+        outcomes = []
         for behavior in cases:
-            result = self.review(**behavior)
-
-            self.assertEqual(result.returncode, 1, behavior)
-            self.assertEqual(self.box.record()["evidence"]["review"], {}, behavior)
+            outcomes.append((self.review(**behavior).returncode, self.box.record()["evidence"]["review"]))
             self.box.git("checkout", "-q", "--", "app.py")
+
+        self.assertEqual(outcomes, [(1, {})] * len(cases))
         self.assertIn("missing: review", self.box.refused("gate"))
 
     def test_rejected_minor_finding_passes_without_another_round(self):
@@ -199,6 +200,88 @@ class ReviewTest(Flow):
         self.assertEqual((status["stages"]["checks"], status["next"]), ("done", "review"))
 
 
+    def test_findings_at_one_location_stay_separate_and_keep_their_severity(self):
+        self.review(verdict="findings", findings=[{**FINDING, "severity": "P0"}, {**FINDING, "severity": "P3"}])
+        self.review(verdict="findings", findings=[{**FINDING, "severity": "P3"}])
+
+        severities = [finding["severity"] for finding in self.box.record()["findings"]]
+
+        self.assertEqual(severities, ["P0", "P3"])
+
+    def test_later_clean_review_does_not_settle_an_unchallenged_serious_rejection(self):
+        self.review(verdict="findings", findings=[{**FINDING, "severity": "P0"}])
+        self.box.ok("finding", "--finding", "F1", "--status", "rejected", "--evidence", "guarded")
+        self.review(verdict="clean")
+        self.box.publish()
+
+        output = self.box.refused("gate")
+
+        self.assertIn("F1 needs a challenge review", output)
+
+    def test_review_by_the_routine_reviewer_does_not_count_once_critical(self):
+        self.review(verdict="clean")
+
+        self.box.ok("profile", "--flag", "auth")
+
+        self.assertEqual(self.box.status()["stages"]["review"], "stale")
+
+
+class GuardTest(Flow):
+    def test_adopted_commits_stay_at_least_standard_after_a_dispatch(self):
+        box = Sandbox(self)
+        box.start()
+        box.commit({"app.py": "value = 3\n"})
+        box.ok("adopt")
+        box.fake(claude=IMPLEMENT)
+        box.ok("dispatch", "--role", "implement")
+
+        output = box.refused("profile", "--override", "fast", "--reason", "user asked")
+
+        self.assertIn("adopted", output)
+
+    def test_critical_work_never_goes_to_the_mechanical_route(self):
+        box = Sandbox(self)
+        (box.repo / "PLAN.md").write_text("Accepted plan\n")
+        box.start("--change", "app.py:1", "--flag", "auth", blueprint="PLAN.md")
+
+        output = box.refused("dispatch", "--role", "mechanical")
+
+        self.assertIn("critical", output)
+        self.assertEqual(box.calls(), [])
+
+    def test_qa_worker_that_edits_source_records_nothing_usable(self):
+        box = self.critical()
+        box.fake(claude={"qa": {"verdict": "CERTIFIED"}, "write": {"app.py": "value = 9\n"}})
+
+        output = box.refused("dispatch", "--role", "qa")
+        box.git("checkout", "-q", "--", "app.py")
+
+        self.assertIn("changed during qa", output)
+        self.assertIn("dispatch --role qa", box.refused("qa"))
+
+    def test_finished_uncommitted_implementation_is_not_dispatched_again_on_resume(self):
+        box = Sandbox(self)
+        box.start()
+        box.fake(claude=IMPLEMENT)
+        box.ok("dispatch", "--role", "implement")
+
+        status = box.status()
+
+        self.assertEqual((status["stages"]["implement"], status["next"]), ("uncommitted", "implement"))
+
+    def test_any_repair_of_failing_checks_counts_on_the_ladder(self):
+        box = self.build(checks=["false"])
+        box.refused("verify")
+
+        for arguments in ((), ("--fixes", "feedback"), (), ("--fixes", "review")):
+            box.ok("dispatch", "--role", "implement", *arguments)
+        box.scope(checks=["false"], acceptance=["value is 3"])
+        box.ok("approve")
+        output = box.refused("dispatch", "--role", "implement")
+
+        self.assertIn("checks repair ladder spent", output)
+
+
 class RepairTest(Flow):
     def test_repeated_failures_escalate_then_block_until_unblocked(self):
         box = self.build(checks=["false"])
@@ -255,13 +338,15 @@ class QATest(Flow):
                  {"verdict": "CERTIFIED", "repositories": [{"candidate_revision": "0" * 40}]},
                  {"verdict": "CERTIFIED", "blueprint": {"path": "x", "sha256": "0" * 64}})
 
+        outcomes = []
         for report in cases:
-            result = self.certify(box, **report)
+            outcomes.append((self.certify(box, **report).returncode,
+                             box.record()["evidence"]["qa"]["verdict"] == "CERTIFIED"))
+        found = [finding["detail"] for finding in box.record()["findings"]]
+        bound = self.certify(box, verdict="CERTIFIED").returncode
 
-            self.assertEqual(result.returncode, 1, report)
-            self.assertNotEqual(box.record()["evidence"]["qa"]["verdict"], "CERTIFIED", report)
-        self.assertIn("boundary off", [finding["detail"] for finding in box.record()["findings"]])
-        self.assertEqual(self.certify(box, verdict="CERTIFIED").returncode, 0)
+        self.assertEqual(outcomes, [(1, False)] * len(cases))
+        self.assertEqual((found, bound), (["boundary off"], 0))
         self.assertEqual([finding["status"] for finding in box.record()["findings"]], ["fixed"])
 
     def test_certification_dies_with_the_criteria(self):

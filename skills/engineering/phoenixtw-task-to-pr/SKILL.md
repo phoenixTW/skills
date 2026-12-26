@@ -14,7 +14,7 @@ You coordinate: plan, run the script, commit, publish and decide. Fresh model wo
 
 ## 0. Resume first
 
-Run `T init --title "<title>"` (add `--local` when the user wants no publication), then `T status`. A resumed run continues at `next`; passed stages stay passed. Read the [execution contract](references/execution-contract.md) when a stage shows `stale` or `failed`, the run is blocked, or a command refuses.
+Run `T init --title "<title>"` (add `--local` when the user wants no publication; for an existing PR add `--base-ref <remote>/<base>`, and `--push-remote` when its branch lives on a fork), then `T status`. A resumed run continues at `next`; passed stages stay passed. Read the [execution contract](references/execution-contract.md) when a stage shows `stale` or `failed`, the run is blocked, or a command refuses.
 
 After a context reset, the record, the repository and the approved documents are the sources of truth: follow `context-engineering`'s restartable session boundaries.
 
@@ -56,7 +56,7 @@ For a PR that already has commits, run `T adopt` once, and record each unanswere
 
 ## 3. Implement
 
-Run `T dispatch --role implement`; use `--role mechanical` for typo and formatting edits. Routes, long runs and failures: [dispatch](references/dispatch.md). Inspect the diff against the plan, then commit it in the repository's commit style.
+Run `T dispatch --role implement`; use `--role mechanical` for typo and formatting edits below critical. `implement: uncommitted` means a worker's changes await your inspection and commit, not another dispatch. Routes, long runs and failures: [dispatch](references/dispatch.md). Inspect the diff against the plan, then commit it in the repository's commit style.
 
 **Done when:** `T status` shows `implement: done`.
 

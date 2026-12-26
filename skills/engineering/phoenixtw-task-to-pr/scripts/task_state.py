@@ -20,11 +20,22 @@ SEVERITIES = ("P0", "P1", "P2", "P3")
 TAIL_LINES = 40
 
 
+def resume(directory, args):
+    """Keep a run's fixed options; only the push remote may be corrected."""
+    with locked_run(directory) as run:
+        recorded = run["repo"]
+        if args.local and not recorded["local"] or args.base_ref and args.base_ref != recorded["base_ref"]:
+            raise policy.PolicyError(f"this run has base {recorded['base_ref']}, local={recorded['local']}; "
+                                     "different options need a new task id")
+        if args.push_remote:
+            recorded["push_remote"] = args.push_remote
+    print(f"resumed {directory}")
+
+
 def command_init(args):
     directory = run_dir(args)
     if (directory / "run.json").exists():
-        read_run(directory)
-        print(f"resumed {directory}")
+        resume(directory, args)
         return command_status(args)
     repo = gates.git(args.repo, "rev-parse", "--show-toplevel")
     base_ref = args.base_ref or gates.git(repo, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD",
@@ -41,7 +52,7 @@ def command_init(args):
         "scope": {},
         "approval": {"scope_sha256": "", "publication": []},
         "profile": {},
-        "repo": {"path": repo, "worktree": "", "branch": "", "push_remote": args.push_remote,
+        "repo": {"path": repo, "worktree": "", "branch": "", "push_remote": args.push_remote or "origin",
                  "base_ref": base_ref, "base_sha": base_sha, "local": args.local},
         "evidence": {"implement": {}, "checks": {}, "review": {}, "qa": {}},
         "failures": {"checks": 0, "review": 0, "qa": 0},
@@ -61,6 +72,8 @@ def text_list(data, key):
 
 
 def parse_scope(data, repo):
+    if not isinstance(data, dict):
+        raise policy.PolicyError("scope must be a JSON object")
     requirements = data.get("requirements")
     if not isinstance(requirements, str) or not requirements.strip():
         raise policy.PolicyError("scope needs requirements text")
@@ -72,10 +85,13 @@ def parse_scope(data, repo):
     if not checks:
         raise policy.PolicyError("scope needs at least one mandatory check command")
     references = data.get("context_refs", [])
-    if not all(isinstance(ref, dict) and ref.get("path") and ref.get("why") for ref in references):
+    if not isinstance(references, list) or not all(
+            isinstance(ref, dict) and ref.get("path") and ref.get("why") for ref in references):
         raise policy.PolicyError("each context_refs entry needs path and why")
     blueprint = {"path": "", "sha256": ""}
     if data.get("blueprint"):
+        if not isinstance(data["blueprint"], str):
+            raise policy.PolicyError("scope blueprint must be a path")
         path = (Path(repo) / data["blueprint"]).resolve()
         if not path.is_file():
             raise policy.PolicyError(f"blueprint not found: {path}")
@@ -114,7 +130,6 @@ def command_scope(args):
         run["scope"] = scope
         if changed:
             run["approval"] = {"scope_sha256": "", "publication": []}
-            run["failures"] = {"checks": 0, "review": 0, "qa": 0}
         write_scope_files(directory, scope)
     print(f"scope {scope['sha256'][:12]}" + (": approval and evidence now void" if changed else ": unchanged"))
 
@@ -132,7 +147,7 @@ def command_profile(args):
         rules = load_rules(run)
         previous = run["profile"]
         estimate = estimate or [tuple(item) for item in previous.get("estimate", [])]
-        worktree = run["repo"]["worktree"]
+        worktree = gates.live_worktree(run)
         actual = gates.changed_files(worktree, run["repo"]["base_sha"]) if worktree else []
         flags = sorted(set(previous.get("flags", [])) | set(args.flag))
         recommended, signals = policy.recommend_profile(rules, actual or estimate, flags)
@@ -213,8 +228,7 @@ def command_brief(args):
     run = read_run(directory)
     if not gates.scope_current(run):
         raise policy.PolicyError("record the current scope first")
-    text, _, _ = make_brief(directory, run, load_rules(run), args.role, notes=args.note)
-    print(text)
+    print(make_brief(directory, run, load_rules(run), args.role, notes=args.note))
 
 
 def tail(path):
@@ -411,7 +425,7 @@ def build_parser():
     init.add_argument("--source", default="")
     init.add_argument("--title", default="")
     init.add_argument("--base-ref")
-    init.add_argument("--push-remote", default="origin")
+    init.add_argument("--push-remote", help="default origin")
     init.add_argument("--local", action="store_true", help="never publish; the report says so")
     add("scope", command_scope).add_argument("--file", required=True)
     profile = add("profile", command_profile)
@@ -460,7 +474,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args) or 0
-    except policy.PolicyError as error:
+    except (policy.PolicyError, OSError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 1
 

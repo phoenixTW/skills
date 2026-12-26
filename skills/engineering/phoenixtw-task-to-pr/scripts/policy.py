@@ -82,24 +82,53 @@ def positive(value, name):
     return value
 
 
+def mapping(value, name):
+    if not isinstance(value, dict):
+        raise PolicyError(f"{name} must be a JSON object")
+    return value
+
+
+def strings(value, name):
+    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
+        raise PolicyError(f"{name} must be a list of non-empty strings")
+    return value
+
+
+def harness_spec(spec, name):
+    for key, value in mapping(spec, name).items():
+        if key != "events":
+            strings(value, f"{name}.{key}")
+        elif not isinstance(value, str):
+            raise PolicyError(f"{name}.events must be a string")
+    return spec
+
+
+def role_spec(spec, name):
+    values = mapping(spec, name).values()
+    if set(spec) - {"harness", "model", "effort"} or not all(isinstance(value, str) for value in values):
+        raise PolicyError(f"{name} takes string harness, model and effort")
+    return spec
+
+
 def merge_user(policy, layer, origin):
     unknown = sorted(set(layer) - set(policy))
     if unknown:
         raise PolicyError(f"{origin}: unsupported key(s): {', '.join(unknown)}")
-    for name, spec in layer.get("harnesses", {}).items():
+    for name, spec in mapping(layer.get("harnesses", {}), "harnesses").items():
+        spec = harness_spec(spec, f"harnesses.{name}")
         policy["harnesses"][name] = {**policy["harnesses"].get(name, {}), **spec}
-    for name, spec in layer.get("roles", {}).items():
+    for name, spec in mapping(layer.get("roles", {}), "roles").items():
         if name not in policy["roles"]:
             raise PolicyError(f"{origin}: unknown role: {name}")
-        policy["roles"][name] = {**policy["roles"][name], **spec}
+        policy["roles"][name] = {**policy["roles"][name], **role_spec(spec, f"roles.{name}")}
     for section in ("budgets", "retries", "timeouts", "thresholds"):
-        for name, value in layer.get(section, {}).items():
+        for name, value in mapping(layer.get(section, {}), section).items():
             if name not in policy[section]:
                 raise PolicyError(f"{origin}: unknown {section} key: {name}")
             if section == "thresholds" and positive(value, name) > policy[section][name]:
                 raise PolicyError(f"{origin}: thresholds may only lower {name}")
             policy[section][name] = positive(value, name)
-    policy["critical_paths"] += layer.get("critical_paths", [])
+    policy["critical_paths"] += strings(layer.get("critical_paths", []), "critical_paths")
 
 
 def load_policy(repo, base_sha, env=None):
@@ -111,7 +140,7 @@ def load_policy(repo, base_sha, env=None):
     unknown = sorted(set(repository) - {"critical_paths"})
     if unknown:
         raise PolicyError(f"{REPO_CONFIG} may only add critical_paths, found: {', '.join(unknown)}")
-    policy["critical_paths"] += repository.get("critical_paths", [])
+    policy["critical_paths"] += strings(repository.get("critical_paths", []), "critical_paths")
     return policy
 
 
@@ -177,10 +206,7 @@ def apply_override(recommended, signals, override, reason):
 
 def implementer_role(policy, profile, gate, count, reopens=0):
     """Pick the implementer for a fix, or None when the retry ladder is spent.
-
-    count is the fix attempt number for checks and qa, and the number of
-    non-clean rounds for review.
-    """
+    count is the attempt for checks and qa, the non-clean rounds for review."""
     limits = policy["retries"]
     tiers = ["implement_complex"] if profile == "critical" else ["implement_routine", "implement_complex"]
     if gate is None:

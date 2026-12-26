@@ -46,7 +46,7 @@ def section(title, lines):
     return f"## {title}\n" + "\n".join(f"- {line}" for line in lines) + "\n" if lines else ""
 
 
-def describe(finding):
+def finding_line(finding):
     text = f"{finding['id']} [{finding.get('severity') or finding['gate']}] {finding['detail']}"
     return f"{text} (evidence: {finding['evidence']})" if finding["evidence"] else text
 
@@ -55,7 +55,7 @@ def build_brief(run, role, budget, *, head, inputs, notes=(), extra=()):
     """Return the brief and whether its required content alone exceeds budget."""
     kind = "review" if role.startswith("review") else "qa" if role == "qa" else "implement"
     scope = run["scope"]
-    findings = {status: [describe(f) for f in run["findings"] if f["status"] == status]
+    findings = {status: [finding_line(f) for f in run["findings"] if f["status"] == status]
                 for status in ("open", "rejected", "fixed")}
     skills = [str(path) for path in map(companion_path, COMPANIONS[role]) if path]
     if kind == "review":

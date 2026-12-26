@@ -30,11 +30,22 @@ def most_reopened(run):
     return max(run["findings"], key=lambda finding: finding["reopened"], default=None)
 
 
+def counted_gate(run, args):
+    """Name the failing gate this repair counts against, or None."""
+    if args.role not in ("implement", "mechanical"):
+        return None
+    if args.fixes in COUNTED_FIXES:
+        return args.fixes
+    if run["evidence"]["checks"].get("passed") is False:
+        return "checks"
+    return "qa" if run["evidence"]["qa"].get("verdict") == "FAILED" else None
+
+
 def choose_role(run, rules, args):
     """Return the policy role for this dispatch, or record why the ladder is spent."""
     profile = run["profile"]["name"]
-    if args.role == "mechanical":
-        return "mechanical"
+    if args.role == "mechanical" and profile == "critical":
+        raise policy.PolicyError("critical work starts on the complex implementer; use --role implement")
     if args.role == "qa":
         return "qa"
     worst = most_reopened(run)
@@ -47,16 +58,20 @@ def choose_role(run, rules, args):
             block(run, f"review ladder spent: {detail}")
             return None
         return "review_critical" if profile == "critical" or args.challenge else "review"
-    if args.fixes in COUNTED_FIXES:
-        attempt = run["failures"][args.fixes] + 1
-        role = policy.implementer_role(rules, profile, args.fixes, attempt)
-    elif args.fixes == "review":
-        role = policy.implementer_role(rules, profile, "review", rounds, reopens)
-    else:
-        role = policy.implementer_role(rules, profile, None, 0)
-    if role is None:
-        block(run, f"{args.fixes} repair ladder spent")
-    return role
+    ladders = {}
+    gate = counted_gate(run, args)
+    if gate:
+        ladders[gate] = policy.implementer_role(rules, profile, gate, run["failures"][gate] + 1)
+    if args.fixes == "review":
+        ladders["review"] = policy.implementer_role(rules, profile, "review", rounds, reopens)
+    spent = [name for name, role in ladders.items() if role is None]
+    if spent:
+        block(run, f"{spent[0]} repair ladder spent")
+        return None
+    if args.role == "mechanical":
+        return "mechanical"
+    roles = list(ladders.values()) or [policy.implementer_role(rules, profile, None, 0)]
+    return "implement_complex" if "implement_complex" in roles else roles[0]
 
 
 def preconditions(run, args):
@@ -109,20 +124,13 @@ def failed_checks_note(run, args):
                                            for item in failed)] if failed else []
 
 
-def command_dispatch(args):
-    directory = run_dir(args)
-    if args.challenge and args.role != "review" or args.fixes and args.role != "implement":
-        raise policy.PolicyError("--challenge goes with --role review and --fixes with --role implement")
-    with locked_run(directory) as run:
-        worktree = preconditions(run, args)
-        rules = load_rules(run)
-        role = choose_role(run, rules, args)
-    if role is None:
-        raise policy.PolicyError(f"run is now blocked: {'; '.join(run['blockers'])}")
+def send(directory, run, rules, role, args):
+    """Run the role's route on a fresh brief; return what a record needs."""
+    worktree = run["repo"]["worktree"]
     head, before = gates.head(worktree), gates.fingerprint(run)
     extra, artifacts = extra_sections(directory, run, args, head)
     extra += failed_checks_note(run, args)
-    prompt, _, _ = make_brief(directory, run, rules, role, notes=args.note, extra=extra)
+    prompt = make_brief(directory, run, rules, role, notes=args.note, extra=extra)
     log = next_number(directory / "logs", f"{role}.jsonl")
     access = ACCESS[args.role]
     placeholders = {"schema_json": json.dumps(json.loads(SCHEMA.read_text())), "schema_path": str(SCHEMA),
@@ -130,75 +138,114 @@ def command_dispatch(args):
                     **({"qa_dir": str(artifacts)} if artifacts else {})}
     route = policy.resolve_route(rules, role, access, placeholders)
     outcome = harness.invoke(route, prompt, worktree, rules["timeouts"]["dispatch_seconds"], log)
+    call = {"role": role, "harness": route.harness, "model": route.model, "effort": route.effort,
+            "access": access, "log": str(log), "head": head, "fingerprint": before, "artifact_dir": str(artifacts)}
+    return call, outcome
+
+
+def check_unchanged(run, args, call):
+    """A review or QA worker must leave the code and requirements as it found them."""
+    worktree = run["repo"]["worktree"]
+    moved = gates.head(worktree) != call["head"] or gates.fingerprint(run) != call["fingerprint"]
+    if moved or gates.dirty(worktree, untracked=args.role == "qa"):
+        raise ValueError(f"the worktree changed during {args.role}")
+
+
+def settle(run, args, call, outcome):
+    """Return review findings, failing the outcome when it cannot be trusted."""
+    if outcome["status"] != "ok" or args.role not in ("review", "qa"):
+        return None
+    try:
+        findings = harness.check_review(outcome.get("structured"), call["head"]) if args.role == "review" else None
+        check_unchanged(run, args, call)
+    except ValueError as error:
+        outcome.update(status="failed", error=str(error))
+        return None
+    return findings
+
+
+def command_dispatch(args):
+    directory = run_dir(args)
+    if args.challenge and args.role != "review" or args.fixes and args.role != "implement":
+        raise policy.PolicyError("--challenge goes with --role review and --fixes with --role implement")
     with locked_run(directory) as run:
-        findings = None
-        if outcome["status"] == "ok" and args.role == "review":
-            try:
-                findings = harness.check_review(outcome.get("structured"), head)
-                if gates.head(worktree) != head or gates.dirty(worktree, untracked=False):
-                    raise ValueError("the worktree changed during review")
-            except ValueError as error:
-                findings = None
-                outcome.update(status="failed", error=str(error))
-        call = {key: value for key, value in outcome.items() if key not in ("message", "structured")}
-        call.update(role=role, harness=route.harness, model=route.model, effort=route.effort, access=access,
-                    log=str(log), head=head, fingerprint=before, artifact_dir=str(artifacts))
+        preconditions(run, args)
+        rules = load_rules(run)
+        gate = counted_gate(run, args)
+        role = choose_role(run, rules, args)
+    if role is None:
+        raise policy.PolicyError(f"run is now blocked: {'; '.join(run['blockers'])}")
+    call, outcome = send(directory, run, rules, role, args)
+    with locked_run(directory) as run:
+        findings = settle(run, args, call, outcome)
+        call.update({key: value for key, value in outcome.items() if key not in ("message", "structured")})
         run["calls"].append(call)
-        record(run, args, outcome, findings, role=role, model=route.model, before=before, head=head)
-    summary = f"{role} via {route.harness} {route.model} ({route.effort}): {outcome['status']} in {outcome['seconds']}s"
+        record(run, args, call, findings, gate)
+    summary = f"{role} via {call['harness']} {call['model']} ({call['effort']}): {outcome['status']} in {outcome['seconds']}s"
     if outcome["status"] != "ok":
-        raise policy.PolicyError(f"{summary}; {outcome.get('error', 'see the log')}; log {log}")
+        raise policy.PolicyError(f"{summary}; {outcome.get('error', 'see the log')}; log {call['log']}")
     print(summary)
+    report(run, outcome, findings)
+
+
+def report(run, outcome, findings):
     if findings is None:
         print(outcome.get("message", ""))
-    else:
-        for finding in run["findings"]:
-            if finding["status"] == "open":
-                print(f"{finding['id']} [{finding['severity'] or finding['gate']}] {finding['detail']}")
-        print(f"verdict: {'findings' if findings else 'clean'}")
+        return
+    for finding in run["findings"]:
+        if finding["status"] == "open":
+            print(f"{finding['id']} [{finding['severity'] or finding['gate']}] {finding['detail']}")
+    print(f"verdict: {'findings' if findings else 'clean'}")
 
 
-def describe(item):
+def finding_detail(item):
     return (f"{item['axis']} {item['location']}: {item['trigger']} -> {item['consequence']}. Fix: {item['fix']}")
 
 
-def merge_finding(run, item):
-    """Reuse the id of a finding reported again at the same axis and location."""
-    for finding in run["findings"]:
-        if (finding["axis"], finding["location"]) == (item["axis"], item["location"]):
-            reopen(finding)
-            finding.update(severity=item["severity"], detail=describe(item))
-            return finding["id"]
-    return add_finding(run, "review", describe(item), severity=item["severity"], location=item["location"],
-                       axis=item["axis"])["id"]
+def merge_finding(run, item, claimed):
+    """Reuse the id of an earlier report at this axis and location, never downgrading it."""
+    matches = [finding for finding in run["findings"] if finding["id"] not in claimed
+               and (finding["axis"], finding["location"]) == (item["axis"], item["location"])]
+    matches.sort(key=lambda finding: finding["severity"] != item["severity"])
+    if not matches:
+        return add_finding(run, "review", finding_detail(item), severity=item["severity"], location=item["location"],
+                           axis=item["axis"])["id"]
+    finding = matches[0]
+    reopen(finding)
+    finding.update(severity=min(finding["severity"], item["severity"]), detail=finding_detail(item))
+    return finding["id"]
 
 
-def record(run, args, outcome, findings, *, role, model, before, head):
-    attempted = outcome["status"] != "unavailable"
-    if args.role in ("implement", "mechanical"):
-        if args.fixes in COUNTED_FIXES and attempted:
-            run["failures"][args.fixes] += 1
-        if outcome["status"] == "ok":
-            run["evidence"]["implement"] = {"scope_sha256": before["scope_sha256"],
-                                            "head": gates.head(run["repo"]["worktree"])}
-    if findings is None:
-        return
+def record_review(run, args, call, findings):
     if args.challenge:
         finding = find_finding(run, args.challenge)
         if findings:
             reopen(finding)
-        finding["challenge"] = {"agreed": not findings, "model": model, "head": head}
-    else:
-        identifiers = [merge_finding(run, item) for item in findings]
-        previous = run["evidence"]["review"]
-        run["evidence"]["review"] = {"fingerprint": before, "head": head, "model": model, "finding_ids": identifiers,
-                                     "verdict": "findings" if findings else "clean",
-                                     "round": previous.get("round", 0) + 1}
-        run["failures"]["review"] = run["failures"]["review"] + 1 if findings else 0
+        finding["challenge"] = {"agreed": not findings, "model": call["model"], "head": call["head"]}
+        review = run["evidence"]["review"]
+        if review and gates.review_passes(run, review):
+            run["failures"]["review"] = 0
         return
-    review = run["evidence"]["review"]
-    if review and gates.review_passes(run, review):
-        run["failures"]["review"] = 0
+    identifiers = []
+    for item in findings:
+        identifiers.append(merge_finding(run, item, identifiers))
+    previous = run["evidence"]["review"]
+    run["evidence"]["review"] = {"fingerprint": call["fingerprint"], "head": call["head"], "model": call["model"],
+                                 "role": call["role"], "finding_ids": identifiers,
+                                 "verdict": "findings" if findings else "clean",
+                                 "round": previous.get("round", 0) + 1}
+    run["failures"]["review"] = run["failures"]["review"] + 1 if findings else 0
+
+
+def record(run, args, call, findings, gate):
+    if gate and call["status"] != "unavailable":
+        run["failures"][gate] += 1
+    if args.role in ("implement", "mechanical") and call["status"] == "ok":
+        adopted = run["evidence"]["implement"].get("adopted", False)
+        run["evidence"]["implement"] = {"scope_sha256": call["fingerprint"]["scope_sha256"],
+                                        "head": gates.head(run["repo"]["worktree"]), "adopted": adopted}
+    if findings is not None:
+        record_review(run, args, call, findings)
 
 
 def kiwi_dir():

@@ -143,7 +143,8 @@ def report(events, case, baseline):
         "answer": summary.get("result", ""),
         "behavior_expectations_for_reviewer": case["expectations"],
     }, indent=2, ensure_ascii=False))
-    return 0 if not routed or passed else 1
+    denied = case.get("invoke") == "command" and summary.get("permission_denials")
+    return 1 if denied or routed and not passed else 0
 
 
 def main():

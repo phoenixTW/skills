@@ -34,14 +34,15 @@ class PlanTest(unittest.TestCase):
         box = Sandbox(self)
         box.ok("init")
         path = box.record_path()
+        contents = ('{"schema_version": 1', '{"schema_version": 9}', '{"schema_version": 1}')
 
-        for content in ('{"schema_version": 1', '{"schema_version": 9}'):
+        outcomes = []
+        for content in contents:
             path.write_text(content)
-
             output = box.refused("status")
+            outcomes.append((str(path) in output, "Traceback" in output, path.read_text()))
 
-            self.assertIn(str(path), output)
-            self.assertEqual(path.read_text(), content)
+        self.assertEqual(outcomes, [(True, False, content) for content in contents])
 
     def test_publication_never_includes_merge_or_deploy(self):
         box = Sandbox(self)
@@ -130,15 +131,15 @@ class EvidenceTest(unittest.TestCase):
     def test_failing_and_mutating_checks_record_failure(self):
         cases = (("echo broke >&2; exit 3", "broke"), ("echo changed > app.py", "app.py"))
 
+        outcomes = []
         for command, expected in cases:
             self.box.scope(checks=[command])
             self.box.ok("approve", "--publish", "push")
-
             output = self.box.refused("verify")
-
-            self.assertIn(expected, output)
-            self.assertFalse(self.box.record()["evidence"]["checks"]["passed"])
+            outcomes.append((expected in output, self.box.record()["evidence"]["checks"]["passed"]))
             self.box.git("checkout", "-q", "--", "app.py")
+
+        self.assertEqual(outcomes, [(True, False)] * len(cases))
 
     def test_overlapping_base_change_voids_evidence_until_merged_and_refreshed(self):
         self.box.ok("verify")
@@ -258,6 +259,62 @@ class BriefAndRouteTest(unittest.TestCase):
 
         self.assertEqual(route["argv"], ["pi", "--model", "local-model", "-p"])
         self.assertIn("harnesses", output)
+
+
+class RobustnessTest(unittest.TestCase):
+    def test_bad_input_is_refused_without_a_traceback(self):
+        box = Sandbox(self)
+        early = box.refused("block", "--reason", "x")
+        box.ok("init")
+        scope = box.stage / "scope.json"
+        scope.write_text("[]")
+        listed = box.refused("scope", "--file", str(scope))
+        numbered = box.scope(blueprint=5)
+        configs = ({"roles": {"review": "x"}}, {"budgets": [1]}, {"critical_paths": "ledger/*"},
+                   {"harnesses": {"pi": {"write": "pi"}}})
+
+        refusals = []
+        for config in configs:
+            box.config.write_text(json.dumps(config))
+            refusals.append(box.refused("profile", "--change", "app.py:1"))
+
+        outputs = [early, listed, numbered.stderr, *refusals]
+        self.assertEqual([(text.startswith("refused:"), "Traceback" in text) for text in outputs],
+                         [(True, False)] * len(outputs))
+
+    def test_binary_content_and_broken_links_do_not_crash(self):
+        box = Sandbox(self)
+        box.start()
+        (box.worktree / "data.txt").write_bytes(b"caf\xe9\n")
+        box.commit({})
+        box.ok("brief", "--role", "review")
+        (box.worktree / "dangling").symlink_to("nowhere")
+
+        output = box.refused("gate")
+
+        self.assertNotIn("Traceback", output)
+        self.assertIn("dangling", output)
+
+    def test_resume_refuses_changed_options_and_updates_the_push_remote(self):
+        box = Sandbox(self)
+        box.ok("init")
+
+        output = box.refused("init", "--local")
+        box.ok("init", "--push-remote", "fork")
+
+        self.assertIn("new task id", output)
+        self.assertEqual((box.record()["repo"]["local"], box.record()["repo"]["push_remote"]), (False, "fork"))
+
+    def test_removed_worktree_is_recreated_on_resume(self):
+        box = Sandbox(self)
+        box.start()
+        box.git("worktree", "remove", "--force", str(box.worktree), cwd=box.repo)
+
+        lost = box.status()
+        box.git("worktree", "add", "-q", str(box.worktree), "feat/task", cwd=box.repo)
+        box.ok("workspace", "--path", str(box.worktree))
+
+        self.assertEqual((lost["next"], box.status()["stages"]["isolate"]), ("isolate", "done"))
 
 
 if __name__ == "__main__":

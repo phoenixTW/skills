@@ -15,6 +15,8 @@ import policy
 
 
 SCHEMA_VERSION = 1
+RECORD_KEYS = {"task", "scope", "approval", "profile", "repo", "evidence", "failures", "findings", "blockers",
+               "unblocks", "calls", "pr", "progress"}
 TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
@@ -42,14 +44,23 @@ def read_run(directory):
         raise policy.PolicyError(f"unreadable run record {path}: {error}") from error
     if not isinstance(run, dict) or run.get("schema_version") != SCHEMA_VERSION:
         raise policy.PolicyError(f"unsupported run record {path}: schema_version must be {SCHEMA_VERSION}")
+    missing = sorted(RECORD_KEYS - set(run))
+    if missing:
+        raise policy.PolicyError(f"incomplete run record {path}: missing {', '.join(missing)}")
     return run
 
 
-def write_run(directory, run):
-    with contextlib.suppress(policy.PolicyError):
+def progress(run):
+    try:
         states = gates.stages(run)
-        run["progress"] = {"current": gates.next_stage(states),
-                           "completed": [stage for stage, state in states.items() if state == "done"]}
+    except policy.PolicyError:
+        return {"current": "unknown", "completed": []}
+    return {"current": gates.next_stage(states),
+            "completed": [stage for stage, state in states.items() if state == "done"]}
+
+
+def write_run(directory, run):
+    run["progress"] = progress(run)
     temporary = directory / "run.json.tmp"
     temporary.write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
     os.replace(temporary, directory / "run.json")
@@ -58,6 +69,7 @@ def write_run(directory, run):
 @contextlib.contextmanager
 def locked_run(directory):
     """Hold the run lock across a read, change and atomic replace."""
+    read_run(directory)
     with open(directory / "lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         run = read_run(directory)
@@ -112,7 +124,7 @@ def reopen(finding):
 
 
 def make_brief(directory, run, rules, role, notes=(), extra=()):
-    """Write a brief and, for reviewers, the diff; return (text, over_budget, path)."""
+    """Write a brief and, for reviewers, the diff; return the brief."""
     worktree = run["repo"]["worktree"]
     current = gates.head(worktree) if worktree else run["repo"]["base_sha"]
     inputs = directory / "inputs"
@@ -125,6 +137,5 @@ def make_brief(directory, run, rules, role, notes=(), extra=()):
     text, over = brief.build_brief(run, role, budget, head=current, inputs=inputs, notes=notes, extra=extra)
     if over:
         print(f"brief over budget: {len(text)} > {budget} characters; required content kept", file=sys.stderr)
-    path = next_number(directory / "briefs", f"{role}.md")
-    path.write_text(text, encoding="utf-8")
-    return text, over, path
+    next_number(directory / "briefs", f"{role}.md").write_text(text, encoding="utf-8")
+    return text
