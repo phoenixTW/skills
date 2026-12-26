@@ -1,0 +1,61 @@
+evals/fixtures/bench/critical/repo/.gitignore
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-2
+evals/fixtures/bench/standard/repo/parcels/rules.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-11
+evals/fixtures/bench/standard/task.md
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-10
+evals/fixtures/bench/critical/repo/contract-api.md
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-8
+skills/engineering/phoenixtw-task-to-pr/references/dispatch.md
+  s_c4a83704aaac2c::t_6ce115b3d15126 33-34
+evals/fixtures/bench/critical/blueprint.md
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-12
+evals/fixtures/bench/fast/repo/app/upload.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-2
+evals/fixtures/bench/standard/hidden/test_hidden.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-23
+evals/fixtures/bench/standard/repo/parcels/manifest.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-8
+evals/fixtures/bench/standard/repo/tests/test_parcels.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-12
+scripts/workflow-bench.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-290
+evals/fixtures/bench/critical/repo/test_app.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-41
+evals/fixtures/bench/critical/hidden/test_hidden.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-10
+evals/fixtures/bench/fast/repo/tests/test_upload.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-8
+evals/fixtures/bench/standard/repo/.gitignore
+  s_c4a83704aaac2c::t_6ce115b3d15126 1
+evals/fixtures/bench/standard/repo/parcels/labels.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-5
+evals/fixtures/bench/standard/repo/README.md
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-7
+evals/fixtures/bench/critical/repo/app.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-56
+evals/fixtures/bench/fast/repo/.gitignore
+  s_c4a83704aaac2c::t_6ce115b3d15126 1
+evals/fixtures/bench/fast/task.md
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-3
+evals/fixtures/bench/critical/task.md
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-4
+evals/fixtures/bench/fast/hidden/test_hidden.py
+  s_c4a83704aaac2c::t_6ce115b3d15126 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "95b9776819143acd0101831f0e6c3d1796badd26",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "unknown"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
