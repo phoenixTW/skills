@@ -1,0 +1,110 @@
+skills/engineering/phoenixtw-task-to-pr/scripts/scenarios.py
+  s_c4a83704aaac2c::t_8a7be3f409a3d5 14,24-32,37-38,52
+  s_c4a83704aaac2c::t_6406df90d7a1de 20,56-64,68
+  s_c4a83704aaac2c::t_a02687669332e7 1-8,11,18-19,21-23,33,48,54-55,65-67,69-76,78-90,92-128,147-159
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 9-10,12-13,15-17,34-36,39-47,49-51,53,77,91
+  s_c4a83704aaac2c::t_e4813fa08c6862 129-146
+scripts/test-split.py
+  s_c4a83704aaac2c::t_4233946557554a 351-352,355
+  s_c4a83704aaac2c::t_2970287ca068ea 10,13,15,56-65,76,95,97,100-101,108-109,111-112,115,128-129,159,172,174,205-206,208-209,266,282,294,296,298,312-313,317-318,331
+skills/engineering/phoenixtw-task-to-pr/references/execution-contract.md
+  s_c4a83704aaac2c::t_96fca13c145172 9,13-14,16,18,20,29,38-43,45-46,53,64-65
+  s_c4a83704aaac2c::t_d6828ca6adc2c3 15,17,19,44
+skills/engineering/phoenixtw-task-to-pr/scripts/gates.py
+  s_c4a83704aaac2c::t_d162f4d689d834 313-315
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 176-180,187,190-192,194-195,197,199-210,214,218-235,238-240,243-247,250-251,332-339,374
+  s_c4a83704aaac2c::t_a02687669332e7 9,267-268,350-351
+  s_c4a83704aaac2c::t_c48762d6908975 4,13,172-175,181-186,188-189,193,196,198,211-213,215-217,236-237,241-242,248-249,252-255
+scripts/test-task-state.py
+  s_c4a83704aaac2c::t_2970287ca068ea 112,162-163,261,283-284,295,303,307,342,369,373
+skills/engineering/phoenixtw-task-to-pr/scripts/brief.py
+  s_c4a83704aaac2c::t_e4813fa08c6862 5-6,31-32,40,47,50,90-91,99,110
+skills/engineering/phoenixtw-task-to-pr/references/dispatch.md
+  s_c4a83704aaac2c::t_96fca13c145172 32
+README.md
+  s_c4a83704aaac2c::t_d6828ca6adc2c3 205
+  s_c4a83704aaac2c::t_96fca13c145172 201-202
+  s_c4a83704aaac2c::t_76102ec08e5515 206
+skills/engineering/phoenixtw-task-to-pr/references/auto.md
+  s_c4a83704aaac2c::t_96fca13c145172 13,25-26,31-32,41,68
+skills/engineering/phoenixtw-task-to-pr/scripts/planning.py
+  s_c4a83704aaac2c::t_a02687669332e7 10,80-83,87,89-90
+  s_c4a83704aaac2c::t_e4813fa08c6862 106-107
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 110-135
+  s_c4a83704aaac2c::t_d162f4d689d834 150
+  s_c4a83704aaac2c::t_fd9f42a1e1c0d2 108-109
+skills/engineering/phoenixtw-task-to-pr/scripts/task_state.py
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 16,129,350-352
+  s_c4a83704aaac2c::t_a02687669332e7 14,78-79,104,108-109,123-124
+  s_c4a83704aaac2c::t_0215131d39bfab 13,321,336,344-348,353,422
+skills/engineering/phoenixtw-task-to-pr/scripts/dispatch.py
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 14,356
+  s_c4a83704aaac2c::t_e4813fa08c6862 207,241,257,262,270,300-323,349,353-355
+scripts/test-scenarios.py
+  s_c4a83704aaac2c::t_866c43666a2e93 18-20,34,38,140-159,171-179,182-210,302-304,306,478-481,510-520,522-528,583-595,642,693,705,737-783,785-807,809-853,855-859,922,924-933,935,973,980-990
+  s_c4a83704aaac2c::t_c48762d6908975 5,7-9,11,13,15,17,21-22,460-477,482-509,521,529-560
+  s_c4a83704aaac2c::t_6406df90d7a1de 119-128,272-278,280-282,294-295,297,603,626
+  s_c4a83704aaac2c::t_7ed621220ed2a7 180
+  s_c4a83704aaac2c::t_ec699dd5e70df7 1-4,10,12,14,16,23-33,35-37,39-118,129-139,211-234,993-994
+  s_c4a83704aaac2c::t_d162f4d689d834 235-271,279,283-293,296,298-301,305,307-327,329-338
+  s_c4a83704aaac2c::t_0215131d39bfab 6,561-582,596-602,604-625,627-641,643-692,694-704,706-736,784,854,860-901
+  s_c4a83704aaac2c::t_8a7be3f409a3d5 160-170
+  s_c4a83704aaac2c::t_65ff3815ca8218 328
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 808
+  s_c4a83704aaac2c::t_e4813fa08c6862 339-459,902-903
+  s_c4a83704aaac2c::t_ad1aa0097575fd 904-921,923,934,936-972,974-979,991-992
+  s_c4a83704aaac2c::t_b80ab89be04e1a 181
+scripts/task_to_pr_sandbox.py
+  s_c4a83704aaac2c::t_866c43666a2e93 82,89-92,95,97-99
+  s_c4a83704aaac2c::t_4233946557554a 93-94,96
+  s_c4a83704aaac2c::t_ec699dd5e70df7 5,36,44-47,81,83-88,100-113,127,129,177-186,217
+skills/engineering/phoenixtw-task-to-pr/scripts/policy.py
+  s_c4a83704aaac2c::t_d162f4d689d834 9,17,21-22,176-177,180-186,202-204,208,216-217
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 25-26,178-179
+skills/engineering/phoenixtw-task-to-pr/SKILL.md
+  s_c4a83704aaac2c::t_d6828ca6adc2c3 42,99,101
+  s_c4a83704aaac2c::t_96fca13c145172 36-37,40,46-47,54,68,76,91,102-103
+skills/engineering/phoenixtw-task-to-pr/scripts/harness.py
+  s_c4a83704aaac2c::t_e4813fa08c6862 135-137
+scripts/test-policy.py
+  s_c4a83704aaac2c::t_2970287ca068ea 79,81-82
+  s_c4a83704aaac2c::t_69dd9247bae7cd 5,20-22
+skills/engineering/phoenixtw-task-to-pr/references/review.schema.json
+  s_c4a83704aaac2c::t_e4813fa08c6862 4,8
+skills/engineering/phoenixtw-task-to-pr/scripts/report.py
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 4,13-14,24-28,71-72,106,108-112,114,126,164,188-190,193-194,231,234-237,243-244,250-252
+  s_c4a83704aaac2c::t_0215131d39bfab 1-3,5-12,15-23,29-70,73-105,107,113,115-125,127-163,165-187,191-192,195-230,232-233,238-242,245-249,253-259
+scripts/test-harness.py
+  s_c4a83704aaac2c::t_2970287ca068ea 14,22,25,45,51,59,64-65,129,145,251-252,254
+skills/engineering/phoenixtw-task-to-pr/scripts/split.py
+  s_c4a83704aaac2c::t_2bd5c2a3a328ab 188
+  s_c4a83704aaac2c::t_4233946557554a 201-202
+  s_c4a83704aaac2c::t_ad1aa0097575fd 71-72,111-123,132,148-149,165,172-175
+  s_c4a83704aaac2c::t_c48762d6908975 191
+.github/workflows/skills.yml
+  s_da52cf97b04931::t_64b5ee074069e5 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "700939190471b2f107296a7449f0e736d79b750b",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    },
+    "s_da52cf97b04931": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c7decd4-7215-4305-a4d4-bac834d8337f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
