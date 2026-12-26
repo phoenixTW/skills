@@ -7,6 +7,7 @@ from pathlib import Path
 
 import gates
 import policy
+import scenarios
 from store import SCHEMA_VERSION
 
 
@@ -76,11 +77,17 @@ def parse_scope(data, repo):
         if not path.is_file():
             raise policy.PolicyError(f"blueprint not found: {path}")
         blueprint = {"path": str(path), "sha256": gates.file_sha(path)}
+    listed = scenarios.parse_listed(data.get("scenarios", []), [item["id"] for item in acceptance])
+    planned = []
+    if blueprint["path"]:
+        planned = scenarios.parse_blueprint(Path(blueprint["path"]).read_text(encoding="utf-8", errors="replace"))
     scope = {"requirements": requirements, "acceptance": acceptance, "constraints": text_list(data, "constraints"),
              "seams": text_list(data, "seams"), "checks": checks, "blueprint": blueprint,
              "context_refs": references, "dependencies": text_list(data, "dependencies"),
-             "assumptions": text_list(data, "assumptions")}
+             "assumptions": text_list(data, "assumptions"), "scenarios": scenarios.numbered(planned + listed)}
     hashed = [requirements, acceptance, scope["constraints"], checks, blueprint["sha256"]]
+    if listed:
+        hashed.append([{key: item[key] for key in ("kind", "when", "expect", "criteria")} for item in listed])
     scope["sha256"] = hashlib.sha256(json.dumps(hashed, sort_keys=True).encode()).hexdigest()
     return scope
 
@@ -96,7 +103,36 @@ def write_scope_files(directory, scope):
     (directory / "qa").mkdir(exist_ok=True)
     (directory / "qa/expectation.md").write_text(
         f"# Expectation\n\n{scope['requirements'].rstrip()}\n\n## Acceptance criteria\n\n{criteria}"
-        + (f"\n## Constraints\n\n{constraints}" if constraints else ""), encoding="utf-8")
+        + (f"\n## Constraints\n\n{constraints}" if constraints else "")
+        + scenarios.expectation_section(scope["scenarios"]), encoding="utf-8")
+
+
+def planned_key(item):
+    return item["kind"], item["when"], item["expect"]
+
+
+def record_planned(run):
+    """Keep every scenario ever approved, so a later removal stays visible."""
+    merged = {planned_key(item): item for item in run.get("planned", [])}
+    for item in run["scope"].get("scenarios", []):
+        kept = {name: item[name] for name in ("id", "kind", "when", "expect")}
+        merged[planned_key(item)] = {**merged.get(planned_key(item), {}), **kept}
+    run["planned"] = list(merged.values())
+
+
+def record_statuses(run, entries):
+    """Store Kiwi's latest status on each planned scenario it reported."""
+    reported = {entry["id"]: entry["status"] for entry in entries}
+    statuses = {planned_key(item): reported[item["id"]]
+                for item in run["scope"].get("scenarios", []) if item["id"] in reported}
+    for item in run.get("planned", []):
+        if planned_key(item) in statuses:
+            item["status"] = statuses[planned_key(item)]
+
+
+def removed_scenarios(run):
+    kept = {planned_key(item) for item in run["scope"].get("scenarios", [])}
+    return [item for item in run.get("planned", []) if planned_key(item) not in kept]
 
 
 def holds(previous, recommended):
@@ -111,7 +147,7 @@ def build_profile(rules, estimate, flags, cosmetic, override=None, reason="", ac
     recommended, signals = policy.recommend_profile(rules, actual or estimate, flags, cosmetic)
     if adopted and recommended == "fast":
         recommended = "standard"
-    name = policy.apply_override(recommended, signals, override, reason)
+    name = policy.apply_override(recommended, signals, override, reason, policy.first_code(actual or estimate))
     previous = previous or {}
     if not override and holds(previous, recommended):
         name, reason = previous["name"], previous["reason"]

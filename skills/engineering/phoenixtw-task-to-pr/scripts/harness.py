@@ -132,6 +132,9 @@ def check_review(payload, head):
             isinstance(item, dict) and all(isinstance(item.get(key), str) and item[key] for key in FINDING_KEYS)
             and item["severity"] in SEVERITIES for item in findings):
         raise ValueError("findings are incomplete")
+    uncovered = payload.get("uncovered", [])
+    if not isinstance(uncovered, list) or not all(isinstance(item, str) for item in uncovered):
+        raise ValueError("uncovered must be a list of strings")
     if (payload.get("verdict"), bool(findings)) not in (("clean", False), ("findings", True)):
         raise ValueError(f"verdict {payload.get('verdict')!r} disagrees with {len(findings)} finding(s)")
     return findings

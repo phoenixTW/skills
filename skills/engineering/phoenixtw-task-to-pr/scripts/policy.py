@@ -6,7 +6,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 DEFAULTS = Path(__file__).resolve().parents[1] / "references/routing.json"
@@ -14,14 +14,16 @@ REPO_CONFIG = ".phoenixtw/config.json"
 PROFILES = ("fast", "standard", "critical")
 GATES = {
     "fast": ("checks",),
-    "standard": ("checks", "review"),
+    "standard": ("checks", "review", "qa"),
     "critical": ("blueprint", "checks", "review", "qa"),
 }
 LABELS = {
-    "fast": "lightweight verification, not Kiwi certified",
-    "standard": "checks and independent review, not Kiwi certified",
+    "fast": "documentation only, checks passed, not Kiwi certified",
+    "standard": "Kiwi CERTIFIED",
     "critical": "Kiwi CERTIFIED",
 }
+DOCUMENT_SUFFIXES = (".md", ".markdown", ".rst", ".adoc", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf")
+DOCUMENT_STEMS = ("readme", "license", "notice", "authors", "changelog")
 CRITICAL_FLAGS = (
     "auth", "money", "personal-data", "secrets", "data-migration", "public-api",
     "cross-service", "concurrency", "infra",
@@ -171,6 +173,17 @@ def critical_path(path, patterns):
     return any(fnmatchcase(lowered, pattern) or fnmatchcase(lowered, "*/" + pattern) for pattern in patterns)
 
 
+def is_document(path):
+    """Say whether a change to this path cannot change behaviour."""
+    name = PurePosixPath(path.lower())
+    return name.suffix in DOCUMENT_SUFFIXES or name.suffix in ("", ".txt") and name.stem in DOCUMENT_STEMS
+
+
+def first_code(changes):
+    """Return the first changed path that is not a document, or an empty string."""
+    return next((path for path, _ in changes if not is_document(path)), "")
+
+
 def recommend_profile(policy, changes, flags, cosmetic=False):
     """Recommend a profile from (path, changed lines) pairs and declared risk flags."""
     unknown = sorted(set(flags) - set(CRITICAL_FLAGS))
@@ -186,10 +199,13 @@ def recommend_profile(policy, changes, flags, cosmetic=False):
     if signals:
         return "critical", signals
     small = 0 < files <= limits["fast_max_files"] and lines <= limits["fast_max_lines"]
+    code = first_code(changes)
+    if cosmetic and code:
+        return "standard", [f"code:{code}"]
     return ("fast" if small and cosmetic else "standard"), []
 
 
-def apply_override(recommended, signals, override, reason):
+def apply_override(recommended, signals, override, reason, code=""):
     """Return the profile to run; lowering needs a reason and no critical signal."""
     if override is None or override == recommended:
         return recommended
@@ -197,6 +213,8 @@ def apply_override(recommended, signals, override, reason):
         raise PolicyError(f"unknown profile: {override}")
     if PROFILES.index(override) > PROFILES.index(recommended):
         return override
+    if override == "fast" and code and recommended != "critical":
+        raise PolicyError(f"{code} is code; a code change always runs Kiwi")
     if signals:
         raise PolicyError(f"cannot lower below critical while these signals stand: {', '.join(signals)}")
     if not reason:

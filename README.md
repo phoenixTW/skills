@@ -198,9 +198,11 @@ Use `/phoenix-skills:phoenixtw-task-to-pr <task or PR URL>` in Claude Code. The 
 
 | Profile | Gates |
 | --- | --- |
-| Fast (docs, typos, formatting; behaviour unchanged) | the repository's mandatory checks |
-| Standard | checks and an independent review |
+| Fast (documents only; behaviour unchanged) | the repository's mandatory checks |
+| Standard | checks, an independent review and Kiwi QA certification |
 | Critical | your accepted blueprint (in auto, a written and reviewed one), checks, review and Kiwi QA certification |
+
+The PR body lists the planned happy, edge and failure scenarios, what Kiwi saw for each at the current commit, and whether the PR is ready to merge. The script writes that section from recorded evidence.
 
 `/phoenix-skills:phoenixtw-task-to-pr auto <task>` runs without approval stops and leaves merge and deploy to you; the workflow writes any critical blueprint itself and has it reviewed. A task with independent parts in different profiles is split into one PR per part. It stops to ask only for missing access, an unsettled meaning in critical work, unrequested data destruction, spent retries or a run the script cannot move forward ([auto mode](skills/engineering/phoenixtw-task-to-pr/references/auto.md)).
 

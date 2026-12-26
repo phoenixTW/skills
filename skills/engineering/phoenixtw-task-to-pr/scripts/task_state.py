@@ -10,8 +10,10 @@ import dispatch
 import gates
 import harness
 import policy
+import report
+import scenarios
 import split
-from planning import build_profile, new_run, parse_scope, repo_path, write_scope_files
+from planning import build_profile, new_run, parse_scope, record_planned, repo_path, write_scope_files
 from store import (add_finding, common_dir, find_finding, load_rules, locked_run, make_brief, next_number, read_run,
                    reopen, require_approval, require_worktree, run_dir, write_run)
 
@@ -73,6 +75,8 @@ def command_scope(args):
             run["approval"] = {"scope_sha256": "", "publication": []}
         write_scope_files(directory, scope)
     print(f"scope {scope['sha256'][:12]}" + (": approval and evidence now void" if changed else ": unchanged"))
+    for item in scope["scenarios"]:
+        print(scenarios.text_line(item))
 
 
 def parse_change(value):
@@ -97,9 +101,12 @@ def command_profile(args):
                                                  actual, adopted, previous)
         has_blueprint = bool(run["scope"].get("blueprint", {}).get("path"))
         auto = run.get("auto")
+        gap = scenarios.gap(run)
     print(f"profile: {profile['name']} (recommended {profile['recommended']}; "
           f"signals: {', '.join(profile['signals']) or 'none'})")
     print(f"gates: {', '.join(policy.GATES[profile['name']])}")
+    if gap:
+        print(gap)
     if profile["name"] == "critical" and not has_blueprint:
         print("critical needs a blueprint: write one, name it in the scope file, then run scope and review-plan"
               if auto else "critical needs an accepted blueprint: stop and ask the user to run /blueprint")
@@ -113,10 +120,13 @@ def command_approve(args):
     with locked_run(run_dir(args)) as run:
         if not gates.scope_current(run) or not run["profile"]:
             raise policy.PolicyError("record scope and profile before approval")
+        if scenarios.gap(run):
+            raise policy.PolicyError(scenarios.gap(run))
         if not gates.plan_reviewed(run):
             raise policy.PolicyError(dispatch.PLAN_REFUSAL)
         run["approval"] = {"scope_sha256": run["scope"]["sha256"], "publication": sorted(set(args.publish)),
                            "by": "auto" if run.get("auto") else "user"}
+        record_planned(run)
     print(f"approved; publication: {', '.join(sorted(set(args.publish))) or 'none'}")
 
 
@@ -301,11 +311,6 @@ def command_status(args):
         print(f"base moved; overlap: {', '.join(summary['drift']['overlap']) or 'none'}")
 
 
-def verdict_label(run):
-    label = policy.LABELS[run["profile"]["name"]]
-    return f"{label} (local, unpublished)" if run["repo"]["local"] else label
-
-
 def gate_split(directory, run):
     judged = split.judge_parts(directory, run)
     failures = [f"{part['task']['id']}: {failure}" for part, found in judged for failure in found]
@@ -313,7 +318,7 @@ def gate_split(directory, run):
         print("\n".join(failures), file=sys.stderr)
         return 1
     for part, _ in judged:
-        print(f"{part['task']['id']}: gate passed: {verdict_label(part)}")
+        print(f"{part['task']['id']}: gate passed: {report.verdict_label(part)}")
     return 0
 
 
@@ -328,79 +333,24 @@ def command_gate(args):
         for failure in failures:
             print(failure, file=sys.stderr)
         return 1
-    print(f"gate passed: {verdict_label(run)}")
+    print(f"gate passed: {report.verdict_label(run)}")
     return 0
-
-
-def usage_lines(calls):
-    totals = {}
-    for call in calls:
-        key = (call["role"], call["model"])
-        total = totals.setdefault(key, {"calls": 0, "failed": 0, "in": 0, "cached": 0, "out": 0,
-                                        "seconds": 0.0, "cost": 0.0})
-        tokens = call.get("tokens", {})
-        total["calls"] += 1
-        total["failed"] += call["status"] != "ok"
-        total["in"] += tokens.get("input", 0) + tokens.get("cache_write", 0)
-        total["cached"] += tokens.get("cache_read", 0)
-        total["out"] += tokens.get("output", 0)
-        total["seconds"] += call.get("seconds", 0)
-        total["cost"] += call.get("cost_usd") or 0
-    return [f"- {role} {model}: {t['calls']} call(s), {t['failed']} failed, {t['in']} in, {t['cached']} cached, "
-            f"{t['out']} out, {t['seconds']:.0f}s" + (f", ${t['cost']:.2f}" if t["cost"] else "")
-            for (role, model), t in totals.items()]
-
-
-def report_lines(run, failures):
-    """Return one run's report, derived from its evidence and gate failures."""
-    profile = run["profile"]
-    lines = [f"# {run['task']['title'] or run['task']['id']}",
-             f"Result: {verdict_label(run) if not failures else 'incomplete, not verified'}",
-             f"Profile: {profile.get('name', 'not set')}"]
-    if profile.get("overridden"):
-        lines.append(f"Override from {profile['recommended']}: {profile['reason']}")
-    if run["approval"].get("by") == "auto":
-        lines.append("Approved by: auto (user started an auto run)")
-    lines += [f"- {stage}: {state}" for stage, state in gates.stages(run).items()]
-    lines += [f"- outstanding: {failure}" for failure in failures]
-    review = run["evidence"]["review"]
-    if review:
-        lines.append(f"Review rounds: {review['round']}")
-    for finding in run["findings"]:
-        challenged = finding.get("challenge")
-        note = "" if not challenged else f" (challenge {'agreed' if challenged['agreed'] else 'disagreed'})"
-        lines.append(f"- {finding['id']} {finding['status']}{note}: {finding['detail']}"
-                     + (f" | {finding['evidence']}" if finding["evidence"] else ""))
-    lines += [f"- unblocked: {item['reason']} (was: {'; '.join(item['cleared'])})" for item in run["unblocks"]]
-    if run["scope"].get("assumptions"):
-        lines.append("Assumptions made without the user:")
-        lines += [f"- {item}" for item in run["scope"]["assumptions"]]
-    lines += usage_lines(run["calls"])
-    if run["pr"]["url"]:
-        lines.append(f"PR: {run['pr']['url']} at {run['pr']['head']}")
-    return lines
-
-
-def split_report_lines(directory, run):
-    """Return the parent's title and result followed by every part's report."""
-    judged = split.judge_parts(directory, run)
-    result = "every part passed its profile's gates" + (" (local, unpublished)" if run["repo"]["local"] else "")
-    if any(failures for _, failures in judged):
-        result = "incomplete, not verified"
-    lines = [f"# {run['task']['title'] or run['task']['id']}", f"Result: {result}", "Profile: split"]
-    for part, failures in judged:
-        lines += ["", *report_lines(part, failures)]
-    return lines
 
 
 def command_report(args):
     directory = run_dir(args)
     run = read_run(directory)
     gates.fetch_base(run)
-    if run.get("split"):
-        lines = split_report_lines(directory, run)
+    parts = run.get("split", {}).get("parts")
+    if parts and args.pr:
+        raise policy.PolicyError(f"each part has its own PR; use report --pr on {', '.join(parts)}")
+    if parts:
+        lines = report.split_report_lines(directory, run)
     else:
-        lines = report_lines(run, gates.gate_failures(run, load_rules(run)))
+        published = gates.live_publication(run)
+        outcome = gates.published_ci(run, published)
+        failures = gates.gate_failures(run, load_rules(run), lambda _: outcome, published)
+        lines = report.section_lines(run, failures, outcome) if args.pr else report.report_lines(run, failures)
     print("\n".join(lines))
 
 
@@ -469,7 +419,7 @@ def build_parser():
     action.add_argument("--undo", action="store_true")
     divide.add_argument("--reason", default="")
     add("gate", command_gate)
-    add("report", command_report)
+    add("report", command_report).add_argument("--pr", action="store_true", help="the PR body's verification")
     return parser
 
 

@@ -11,6 +11,7 @@ from pathlib import Path
 import brief
 import gates
 import harness
+import planning
 import policy
 from store import (add_finding, find_finding, load_rules, locked_run, make_brief, next_number, read_run, reopen,
                    require_approval, require_unblocked, require_worktree, run_dir)
@@ -203,7 +204,7 @@ def command_dispatch(args):
     with locked_run(directory) as run:
         findings = settle(run, args, call, outcome)
         add_call(run, call, outcome)
-        record(run, args, call, findings, gate)
+        record(run, args, call, outcome, findings, gate)
     require_ok(call, outcome)
     print(call_summary(call, outcome))
     report(run, outcome, findings)
@@ -237,7 +238,7 @@ def merge_finding(run, item, claimed):
     return finding["id"]
 
 
-def record_review(run, args, call, findings):
+def record_review(run, args, call, findings, uncovered):
     if args.challenge:
         finding = find_finding(run, args.challenge)
         if findings:
@@ -253,12 +254,12 @@ def record_review(run, args, call, findings):
     previous = run["evidence"]["review"]
     run["evidence"]["review"] = {"fingerprint": call["fingerprint"], "head": call["head"], "model": call["model"],
                                  "role": call["role"], "finding_ids": identifiers,
-                                 "verdict": "findings" if findings else "clean",
+                                 "verdict": "findings" if findings else "clean", "uncovered": uncovered,
                                  "round": previous.get("round", 0) + 1}
     run["failures"]["review"] = run["failures"]["review"] + 1 if findings else 0
 
 
-def record(run, args, call, findings, gate):
+def record(run, args, call, outcome, findings, gate):
     if gate and call["status"] != "unavailable":
         run["failures"][gate] += 1
     if args.role in ("implement", "mechanical") and call["status"] == "ok":
@@ -266,7 +267,7 @@ def record(run, args, call, findings, gate):
         run["evidence"]["implement"] = {"scope_sha256": call["fingerprint"]["scope_sha256"],
                                         "head": gates.head(run["repo"]["worktree"]), "adopted": adopted}
     if findings is not None:
-        record_review(run, args, call, findings)
+        record_review(run, args, call, findings, outcome["structured"].get("uncovered", []))
 
 
 def kiwi_dir():
@@ -296,6 +297,30 @@ def read_report(artifacts):
     return report if isinstance(report, dict) else {}
 
 
+def reported_scenarios(report):
+    """Return the report's scenario entries, skipping anything malformed."""
+    entries = report.get("scenarios")
+    entries = entries if isinstance(entries, list) else []
+    return [entry for entry in entries if isinstance(entry, dict) and isinstance(entry.get("id"), str)]
+
+
+def scenario_problems(expected, report):
+    """Name every scope scenario the report does not prove as a passed, required one."""
+    required = report.get("required_scenario_ids")
+    required = required if isinstance(required, list) else []
+    entries = {entry["id"]: entry for entry in reported_scenarios(report)}
+    problems = []
+    for key in (item["id"] for item in expected):
+        entry = entries.get(key)
+        if not entry:
+            problems.append(f"scenario {key} is missing from the report")
+        elif key not in required or entry.get("required") is not True:
+            problems.append(f"scenario {key} is not required")
+        elif entry.get("status") != "passed":
+            problems.append(f"scenario {key} is {entry.get('status')}")
+    return problems
+
+
 def command_qa(args):
     """Record the Kiwi verdict of the latest QA dispatch for this scope and head."""
     directory = run_dir(args)
@@ -321,10 +346,14 @@ def command_qa(args):
             problems.append("report was not checked against the current expectation")
         if gates.dirty(worktree):
             problems.append("the worktree changed during QA")
+        problems += scenario_problems(run["scope"].get("scenarios", []), report)
     verdict = "REJECTED" if reported == "CERTIFIED" and problems else reported
     with locked_run(directory) as run:
         run["evidence"]["qa"] = {"fingerprint": call["fingerprint"], "head": head, "verdict": verdict,
-                                 "reported": reported, "problems": problems, "artifacts": str(artifacts)}
+                                 "reported": reported, "problems": problems, "artifacts": str(artifacts),
+                                 "scenarios": [{key: str(entry.get(key, "")) for key in ("id", "status", "observed")}
+                                               for entry in reported_scenarios(report)]}
+        planning.record_statuses(run, run["evidence"]["qa"]["scenarios"])
         if verdict == "CERTIFIED":
             run["failures"]["qa"] = 0
             for finding in run["findings"]:

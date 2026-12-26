@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import scenarios
+
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 COMPANIONS = {
@@ -26,6 +28,8 @@ ROLE_RULES = {
         "Report a finding only with a location, trigger, consequence, fix and severity P0-P3.",
         "Do not repeat a rejected finding unless you can refute its recorded evidence.",
         "Set reviewed_head to the Head above. Use verdict clean only with no findings.",
+        "In uncovered, name each behaviour this diff changes that no scenario covers; report it as a finding too "
+        "when leaving it unproven is a real risk. Otherwise return uncovered empty.",
     ],
     "plan": [
         "No code for this plan exists yet: judge the plan, not an implementation.",
@@ -33,14 +37,17 @@ ROLE_RULES = {
         "Report P0 or P1 only when following the plan would break a criterion, lose data, open a security "
         "hole or contradict the repository.",
         "Check each assumption against the repository and the requirements.",
+        "Report a missing happy, edge or failure scenario that the criteria need as a finding.",
         "Set reviewed_head to the Head above. Use verdict clean only with no findings.",
     ],
     "qa": [
         "Run the qa skill's certification on exactly the Head above.",
         "Keep application source unchanged and write every artifact into the artifact directory.",
         "Use the expectation file byte for byte as the report's blueprint snapshot.",
+        "Report every required scenario of the expectation file under its given id, as required.",
     ],
 }
+TEST_RULE = "Write an automated test for each scenario below, asserting its expected outcome."
 
 
 def companion_path(name):
@@ -80,6 +87,8 @@ def build_brief(run, role, budget, *, head, inputs, notes=(), extra=()):
         if rules:
             assessment = rules.parent / "references/assessment.md"
             skills.append(str(assessment if assessment.is_file() else rules))
+    listed = [] if kind == "qa" else [scenarios.text_line(item) for item in scope.get("scenarios", [])]
+    ruled = ROLE_RULES[kind] + ([TEST_RULE] if kind == "implement" and listed else [])
     header = [f"# {role}: {run['task']['title'] or run['task']['id']}",
               f"Task: {run['task']['id']}", f"Worktree: {worktree}",
               f"Base: {run['repo']['base_sha']}", f"Head: {head}", ""]
@@ -87,6 +96,7 @@ def build_brief(run, role, budget, *, head, inputs, notes=(), extra=()):
         "\n".join(header),
         section("Acceptance criteria", [f"{item['id']}: {item['text']}" for item in scope["acceptance"]]),
         section("Constraints", scope["constraints"]),
+        section("Scenarios", listed),
         section("Assumptions made without the user", scope.get("assumptions", [])),
         section("Test seams", scope["seams"]),
         section("Mandatory checks", scope["checks"]),
@@ -97,7 +107,7 @@ def build_brief(run, role, budget, *, head, inputs, notes=(), extra=()):
         section("Read these skills", skills),
         section("Open findings", findings["open"]),
         section("Rejected findings", findings["rejected"]),
-        section("Rules", ROLE_RULES[kind]),
+        section("Rules", ruled),
         *extra,
     ]
     text = "\n".join(part for part in required if part)

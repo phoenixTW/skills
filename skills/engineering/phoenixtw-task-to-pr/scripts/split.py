@@ -68,6 +68,8 @@ def check_parent(parent):
         raise policy.PolicyError("record the profile before splitting")
     if profile.get("chosen"):
         raise policy.PolicyError(f"the user chose {profile['name']} for the whole task")
+    if any(item["source"] == "blueprint" for item in parent["scope"].get("scenarios", [])):
+        raise policy.PolicyError("the blueprint covers the whole task; split before writing it")
 
 
 def check_assigned(kind, declared, assigned, shared=False):
@@ -106,6 +108,19 @@ def check_unused(directory, built):
             raise policy.PolicyError(f"{task} already has a run; use a new part id")
 
 
+def part_scenarios(scope, part):
+    """Return the scenarios covering this part's criteria, renumbered to its own ids."""
+    renumbered = {key: f"AC{number}" for number, key in enumerate(part["acceptance"], 1)}
+    owned = [(item, [renumbered[key] for key in item["criteria"] if key in renumbered])
+             for item in scope.get("scenarios", [])]
+    return [{"kind": item["kind"], "when": item["when"], "expect": item["expect"], "criteria": criteria}
+            for item, criteria in owned if criteria]
+
+
+def scenario_keys(items):
+    return [{key: item[key] for key in ("kind", "when", "expect")} for item in items]
+
+
 def part_scope(parent, part, paths):
     """Return the scope input of one part: its own criteria and files, the parent's rest."""
     scope = parent["scope"]
@@ -114,7 +129,7 @@ def part_scope(parent, part, paths):
     kept = ("seams", "checks", "context_refs", "dependencies", "assumptions")
     return {"requirements": part["requirements"], "acceptance": [texts[key] for key in part["acceptance"]],
             "constraints": [*scope["constraints"], owned], "blueprint": scope["blueprint"]["path"],
-            **{key: scope[key] for key in kept}}
+            "scenarios": part_scenarios(scope, part), **{key: scope[key] for key in kept}}
 
 
 def build_part(parent, rules, part, parts):
@@ -130,7 +145,8 @@ def build_part(parent, rules, part, parts):
     run["profile"] = planning.build_profile(rules, estimate, sorted(set(part.get("flags", []))),
                                             part.get("cosmetic", False))
     run["part"] = {"of": parent["task"]["id"], "files": part["files"], "siblings": siblings,
-                   "acceptance": data["acceptance"], "checks": data["checks"]}
+                   "acceptance": data["acceptance"], "checks": data["checks"],
+                   "scenarios": scenario_keys(data["scenarios"])}
     return task, run, data
 
 
@@ -146,13 +162,17 @@ def write_part(directory, run, data):
 
 
 def check_kept(run, scope):
-    """Refuse a part scope that drops an assigned criterion or check command."""
+    """Refuse a part scope that drops an assigned criterion, check or scenario."""
     part = run.get("part", {})
     present = {"criterion": [item["text"] for item in scope["acceptance"]], "check": scope["checks"]}
     for kind, key in (("criterion", "acceptance"), ("check", "checks")):
         missing = [item for item in part.get(key, []) if item not in present[kind]]
         if missing:
             raise policy.PolicyError(f"{run['task']['id']} must keep its assigned {kind}: {missing[0]}")
+    present = scenario_keys(scope["scenarios"])
+    dropped = [item["when"] for item in part.get("scenarios", []) if item not in present]
+    if dropped:
+        raise policy.PolicyError(f"{run['task']['id']} must keep its assigned scenario: {dropped[0]}")
 
 
 def refuse_parent(args):
@@ -165,10 +185,10 @@ def refuse_parent(args):
         raise policy.PolicyError(f"{args.task} is split into {', '.join(parts)}; run each part")
 
 
-def judge_parts(directory, parent):
+def judge_parts(directory, parent, read_ci=gates.ci):
     """Return each part's run with its gate failures."""
     parts = [read_run(directory.parent / task) for task in parent["split"]["parts"]]
-    return [(part, gates.gate_failures(part, load_rules(part))) for part in parts]
+    return [(part, gates.gate_failures(part, load_rules(part), read_ci)) for part in parts]
 
 
 def part_state(run, failures):
@@ -178,7 +198,8 @@ def part_state(run, failures):
 
 def summarize(directory, parent):
     """Return each part's state and the part to work on next."""
-    parts = [part_state(*judged) for judged in judge_parts(directory, parent)]
+    judged = judge_parts(directory, parent, read_ci=lambda _: gates.ci_outcome("none"))
+    parts = [part_state(*found) for found in judged]
     waiting = [part["id"] for part in parts if part["next"] != "passed" and not part["blockers"]]
     stopped = "blocked" if any(part["blockers"] for part in parts) else "finish"
     return {"profile": "split", "auto": True, "parts": parts, "next": waiting[0] if waiting else stopped}

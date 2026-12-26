@@ -11,6 +11,7 @@ from task_to_pr_sandbox import Sandbox
 FINDING = {"severity": "P2", "axis": "Spec", "location": "app.py:1", "trigger": "value read", "consequence": "wrong",
            "fix": "set 3"}
 IMPLEMENT = {"write": {"app.py": "value = 2\n"}}
+DOCUMENT = {"write": {"README.md": "Spelled right.\n"}}
 
 
 def models(box):
@@ -18,10 +19,10 @@ def models(box):
 
 
 class Flow(unittest.TestCase):
-    def build(self, *profile_args, **scope):
+    def build(self, *profile_args, implementation=IMPLEMENT, **scope):
         box = Sandbox(self)
         box.start(*profile_args, **scope)
-        box.fake(claude=IMPLEMENT)
+        box.fake(claude=implementation)
         box.ok("dispatch", "--role", "implement")
         box.commit({})
         return box
@@ -41,13 +42,13 @@ class Flow(unittest.TestCase):
 
 class ProfileFlowTest(Flow):
     def test_fast_change_passes_with_checks_only(self):
-        box = self.build("--change", "app.py:2", "--cosmetic")
+        box = self.build("--change", "README.md:2", "--cosmetic", implementation=DOCUMENT)
         box.ok("verify")
         box.publish()
 
         output = box.ok("gate")
 
-        self.assertIn("lightweight verification, not Kiwi certified", output)
+        self.assertIn("documentation only, checks passed, not Kiwi certified", output)
         self.assertEqual(models(box), ["claude-sonnet-5-6"])
         self.assertIn("--strict-mcp-config", box.calls()[0]["argv"])
 
@@ -55,12 +56,13 @@ class ProfileFlowTest(Flow):
         box = self.build()
         box.ok("verify")
         box.ok("dispatch", "--role", "review")
+        box.certify()
         box.publish()
 
         output = box.ok("gate")
 
-        self.assertIn("not Kiwi certified", output)
-        self.assertEqual(models(box), ["claude-sonnet-5-6", "gpt-6.1-terra"])
+        self.assertIn("gate passed: Kiwi CERTIFIED", output)
+        self.assertEqual(models(box), ["claude-sonnet-5-6", "gpt-6.1-terra", "claude-opus-5-6"])
         self.assertIn("value is 2", box.calls()[1]["prompt"])
 
     def test_critical_change_needs_kiwi_on_the_exact_head(self):
@@ -124,6 +126,7 @@ class ReviewTest(Flow):
         self.review(verdict="findings", findings=[FINDING])
         blocked = self.box.refused("gate")
         self.box.ok("finding", "--finding", "F1", "--status", "rejected", "--evidence", "app.py:1 already returns 3")
+        self.box.certify()
         self.box.publish()
 
         self.box.ok("gate")
@@ -139,6 +142,7 @@ class ReviewTest(Flow):
 
         self.box.fake(codex={"verdict": "clean"})
         self.box.ok("dispatch", "--role", "review", "--challenge", "F1")
+        self.box.certify()
         self.box.ok("gate")
 
         self.assertIn("failed: review", alone)
@@ -244,10 +248,10 @@ class ReviewTest(Flow):
 class GuardTest(Flow):
     def test_adopted_commits_stay_at_least_standard_after_a_dispatch(self):
         box = Sandbox(self)
-        box.start()
-        box.commit({"app.py": "value = 3\n"})
+        box.start("--change", "README.md:1", "--cosmetic")
+        box.commit({"README.md": "text\n"})
         box.ok("adopt")
-        box.fake(claude=IMPLEMENT)
+        box.fake(claude=DOCUMENT)
         box.ok("dispatch", "--role", "implement")
 
         output = box.refused("profile", "--override", "fast", "--reason", "user asked")

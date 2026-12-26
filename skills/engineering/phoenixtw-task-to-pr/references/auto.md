@@ -10,7 +10,7 @@ This mode leaves Claude Code's permission prompts as they are. Its `auto` [permi
 
 ## Triage
 
-Read the ticket, its comments and the code. List the expected files with line counts, the risks as flags, and the acceptance criteria. When a file or risk sits between two profiles, choose the safer one. Record each best guess in the scope file's `assumptions` (a list of strings), and make a guess that changes behaviour an acceptance criterion too.
+Read the ticket, its comments and the code. List the expected files with line counts, the risks as flags, the acceptance criteria and the scenarios. When a file or risk sits between two profiles, choose the safer one. Record each best guess in the scope file's `assumptions` (a list of strings), and make a guess that changes behaviour an acceptance criterion too.
 
 `auto critical <task>`: run the whole task as one run with `T profile ... --override critical --reason "user asked for auto critical"`.
 
@@ -22,11 +22,13 @@ Split after `T profile` and before `T approve`, only when each part has its own 
 
 ```json
 {"parts": [
-  {"id": "typo", "title": "Fix upload message", "requirements": "what and why for this part",
-   "acceptance": ["AC1"], "files": ["app/upload.py"], "cosmetic": true},
+  {"id": "docs", "title": "Fix the quote guide", "requirements": "what and why for this part",
+   "acceptance": ["AC1"], "files": ["docs/quote.md"], "cosmetic": true},
   {"id": "limit", "title": "Reject quantity 0", "requirements": "...",
    "acceptance": ["AC2"], "files": ["app/quote.py", "tests/test_quote.py"], "flags": ["money"]}]}
 ```
+
+Each part receives the scenarios of its criteria and keeps them. The split refuses a parent that already has a blueprint's scenarios, so write blueprints after it, one per critical part.
 
 A refused split means run the task as one run. Otherwise each part is its own run `<parent>-<part>`, with its own id, worktree, branch from the base and PR, and a `scope.json` in its run directory. Run parts in the printed order, lightest first, finishing one before starting the next, each from `T approve` or, when critical, from its blueprint.
 
@@ -36,7 +38,7 @@ When every part has passed, run `T gate` and `T report` on the parent.
 
 ## Critical
 
-1. Read the `blueprint` skill (`<this skill's directory>/../blueprint/SKILL.md`, or wherever that sibling skill is installed) and write the blueprint yourself with its template and scenario rules. Decide open points and record them as assumptions.
+1. Read the `blueprint` skill (`<this skill's directory>/../blueprint/SKILL.md`, or wherever that sibling skill is installed) and write the blueprint yourself with its template and scenario rules, adding the scenarios the scope file lacks. Decide open points and record them as assumptions.
 2. Save it in the run directory, outside the source tree, and name it as `"blueprint"` in the scope file.
 3. `T scope`, then `T review-plan`, then `T approve`.
 
@@ -63,4 +65,4 @@ The run records and scope files are the only shared state. After each part it is
 
 ## Final message
 
-For each part: PR, profile and result label. Then the assumptions made. Then the questions, if any.
+Report each part as the skill's step 7 does, its `Ready to merge` line first. Then the assumptions made. Then the questions, if any.
