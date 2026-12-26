@@ -1,0 +1,44 @@
+skills/engineering/phoenixtw-task-to-pr/scripts/dispatch.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 324-338,354-388,390-393
+skills/engineering/phoenixtw-task-to-pr/references/execution-contract.md
+  s_c4a83704aaac2c::t_e889c192a6a2f1 15,19,31
+skills/engineering/phoenixtw-task-to-pr/scripts/gates.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 14,50,68-71,76,80-81,85-98,161-174,181,341-344,347
+  s_c4a83704aaac2c::t_6050f414aec647 42-43
+skills/engineering/phoenixtw-task-to-pr/scripts/planning.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 84-85,89,114,116-117,124,127-128,132-133,143,145,148-149
+scripts/test-scenarios.py
+  s_c4a83704aaac2c::t_6050f414aec647 1000-1010
+  s_c4a83704aaac2c::t_bb77fafadf442b 1119
+  s_c4a83704aaac2c::t_61459b990df21f 4,161-173,175-177,179-180,182-191,335,337-338,944-999,1011-1118,1120-1256,1282-1301
+  s_c4a83704aaac2c::t_2287b0ce14f59b 174,178,181
+skills/engineering/phoenixtw-task-to-pr/scripts/scenarios.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 11-12,18-20,27-34,36,38-42,44-46,65,141-153
+  s_c4a83704aaac2c::t_a4847dd686ce6a 154-155
+skills/engineering/phoenixtw-task-to-pr/scripts/report.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 17,73-74,101-103,112-116,135-136,166,192,220
+skills/engineering/phoenixtw-task-to-pr/scripts/store.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 139-140
+skills/engineering/phoenixtw-task-to-pr/scripts/policy.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 26-27,179-181,184-186,189,204
+skills/engineering/phoenixtw-task-to-pr/scripts/split.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 11,146-147,170-171
+skills/engineering/phoenixtw-task-to-pr/scripts/task_state.py
+  s_c4a83704aaac2c::t_06d9813dc5cc4d 98,102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1be29ea4d26ca1e777e9434eecb0a90baa76dc10",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
