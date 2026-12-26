@@ -1,0 +1,45 @@
+evals/fixtures/bench/split/task.md
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-8
+evals/fixtures/bench/split/repo/test_upload_message.py
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-8
+evals/fixtures/bench/split/repo/contract-api.md
+  s_c4a83704aaac2c::t_d0e3ca39cec235 8
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-7
+evals/fixtures/bench/split/repo/app.py
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-56
+evals/fixtures/bench/split/repo/upload_message.py
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-2
+evals/fixtures/bench/split/repo/.gitignore
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-2
+evals/cases.json
+  s_c4a83704aaac2c::t_d4b015413a1ddb 49,119-141
+scripts/workflow-bench.py
+  s_c4a83704aaac2c::t_d0e3ca39cec235 351-352
+  s_c4a83704aaac2c::t_d4b015413a1ddb 113-117,120,124,128,242-253,255-260,263-293,297,307,315-322,338,345-346
+evals/fixtures/bench/split/repo/test_app.py
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-41
+evals/fixtures/bench/split/hidden/test_hidden.py
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-14
+evals/fixtures/task-to-pr/auto-split.md
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-7
+evals/fixtures/task-to-pr/auto-ambiguous.md
+  s_c4a83704aaac2c::t_d4b015413a1ddb 1-4
+evals/README.md
+  s_c4a83704aaac2c::t_d4b015413a1ddb 38,45,48-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1b676333524a6720aa8c03f8e75d93b9a90fa8b0",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
