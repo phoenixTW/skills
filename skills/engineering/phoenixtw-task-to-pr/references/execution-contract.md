@@ -42,7 +42,7 @@ For a published run, `T gate` and `T report` also read the PR's CI with `gh pr c
 | --- | --- |
 | passed (skipped checks count) | holds |
 | failed or cancelled, pending | fails and names the checks |
-| unknown: `gh` missing, timed out or errored, or the PR shows another commit | fails with the reason |
+| unknown: `gh` missing, timed out or errored, the PR shows another commit, is closed without merging, or targets another base branch | fails with the reason |
 | no checks reported | holds; the PR section says so |
 
 ## Split runs

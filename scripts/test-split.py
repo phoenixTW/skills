@@ -360,6 +360,25 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(output.splitlines()[:3],
                          ["# Two changes", "Result: every part passed its profile's gates", "Profile: split"])
 
+    def test_parent_gate_passes_when_every_part_pr_was_merged(self):
+        box = Sandbox(self, files=FILES)
+        parent(box, flags=())
+        split(box, {**LIMIT, "flags": []}, TYPO)
+        for number, task, files in ((7, "T1-typo", {"docs/upload.md": "message: upload\n"}),
+                                    (8, "T1-limit", {"app/quote.py": "quantity = 1\n"})):
+            path = work(box, task, files)
+            box.git("push", "-q", "origin", f"feat/{task}", cwd=path)
+            box.ok("pr", "--number", str(number), "--url", f"https://example.invalid/pull/{number}",
+                   "--head", box.git("rev-parse", "HEAD", cwd=path), task=task)
+        box.fake(gh={"pr_state": "MERGED", "pr_base": "main"})
+        before = len(box.gh_calls())
+
+        result = box.run("gate")
+
+        viewed = [call["argv"][2] for call in box.gh_calls()[before:] if call["argv"][1] == "view"]
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(sorted(viewed), ["https://example.invalid/pull/7", "https://example.invalid/pull/8"])
+
     def test_undo_returns_the_parent_to_one_task_and_blocks_the_parts(self):
         box = Sandbox(self, files=FILES)
         parent(box, blueprint="docs/plan.md")

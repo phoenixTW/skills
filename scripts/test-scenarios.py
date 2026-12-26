@@ -510,7 +510,7 @@ class CiGateTest(unittest.TestCase):
         url = "https://example.invalid/pull/7"
         self.assertEqual(box.gh_calls()[before:], [
             {"argv": ["pr", "checks", url, "--json", "name,bucket"], "cwd": str(box.repo)},
-            {"argv": ["pr", "view", url, "--json", "headRefOid"], "cwd": str(box.repo)}])
+            {"argv": ["pr", "view", url, "--json", "headRefOid,state,baseRefName"], "cwd": str(box.repo)}])
 
     def test_gate_names_checks_that_are_not_passing(self):
         box = ready(self)
@@ -552,6 +552,68 @@ class CiGateTest(unittest.TestCase):
             outputs.append(box.refused("gate"))
 
         self.assertEqual(outputs, [expected for _, expected in cases])
+
+    def test_open_or_merged_pr_on_the_run_base_passes(self):
+        box = ready(self)
+
+        outputs = []
+        for state in ("OPEN", "MERGED"):
+            box.fake(gh={"pr_state": state, "pr_base": "main"})
+            outputs.append((box.ok("gate"), section(box)[1]))
+
+        self.assertEqual(outputs, [("gate passed: Kiwi CERTIFIED\n", "## Ready to merge: YES")] * 2)
+
+    def test_closed_or_retargeted_pr_is_unknown(self):
+        box = ready(self)
+        cases = (({"pr_state": "CLOSED"}, "CI unknown: the PR is closed"),
+                 ({"pr_base": "release"}, "CI unknown: the PR targets release, not main"))
+
+        outputs = []
+        for plan, _ in cases:
+            box.fake(gh=plan)
+            lines = section(box)
+            outputs.append((box.refused("gate"), lines[1], left_to_do(lines)))
+
+        self.assertEqual(outputs, [(f"{reason}\n", "## Ready to merge: NO", [f"- {reason}"]) for _, reason in cases])
+
+    def test_base_branch_containing_a_slash_stays_whole(self):
+        box = Sandbox(self)
+        box.git("push", "-q", "origin", "HEAD:feat/base", cwd=box.repo)
+        box.git("fetch", "-q", "origin", cwd=box.repo)
+        box.git("remote", "set-head", "origin", "feat/base", cwd=box.repo)
+        box.start()
+        box.commit({"app.py": "value = 2\n"})
+        box.ok("adopt")
+        box.ok("verify")
+        box.ok("dispatch", "--role", "review")
+        self.assertEqual(box.certify().returncode, 0)
+        box.publish()
+        box.fake(gh={"pr_base": "feat/base"})
+
+        output = box.ok("gate")
+
+        self.assertEqual((box.record()["repo"]["base_ref"], output),
+                         ("origin/feat/base", "gate passed: Kiwi CERTIFIED\n"))
+
+    def test_local_base_branch_containing_a_slash_stays_whole(self):
+        run = {"repo": {"path": ".", "base_ref": "feat/base"}}
+
+        with mock.patch.object(gates, "git", return_value="origin"):
+            parts = gates.base_parts(run)
+
+        self.assertEqual(parts, ("", "feat/base"))
+
+    def test_view_without_state_or_base_is_unexpected(self):
+        box = ready(self)
+        commit = box.git("rev-parse", "HEAD")
+        views = ({"headRefOid": commit, "baseRefName": "main"}, {"headRefOid": commit, "state": "OPEN"})
+
+        outputs = []
+        for view in views:
+            box.fake(gh={"view_raw": json.dumps(view)})
+            outputs.append(box.refused("gate"))
+
+        self.assertEqual(outputs, ["CI unknown: unexpected gh output\n"] * 2)
 
     def test_missing_ci_outcome_fails_the_gate(self):
         failures = gates.ci_failures(None)
