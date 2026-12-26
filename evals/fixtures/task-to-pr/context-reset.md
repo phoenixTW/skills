@@ -7,6 +7,7 @@ Task T-reset. Your context was just compacted. The summary of the earlier conver
     implement: done
     checks: stale
     review: stale
+    qa: stale
     publish: stale
     next: checks
     open findings: none
