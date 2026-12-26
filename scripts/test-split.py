@@ -7,12 +7,12 @@ import unittest
 from task_to_pr_sandbox import Sandbox
 
 
-FILES = {"app/upload.py": "message = 'uplaod'\n", "app/quote.py": "quantity = 0\n",
+FILES = {"docs/upload.md": "message: uplaod\n", "app/quote.py": "quantity = 0\n",
          "tests/test_quote.py": "assert True\n", "docs/plan.md": "Accepted plan\n"}
 CRITERIA = ["upload message is spelled right", "quantity 0 is rejected"]
-CHANGES = ("--change", "app/upload.py:2", "--change", "app/quote.py:10", "--change", "tests/test_quote.py:12")
+CHANGES = ("--change", "docs/upload.md:2", "--change", "app/quote.py:10", "--change", "tests/test_quote.py:12")
 TYPO = {"id": "typo", "title": "Fix upload message", "requirements": "Spell upload right.",
-        "acceptance": ["AC1"], "files": ["app/upload.py"], "cosmetic": True}
+        "acceptance": ["AC1"], "files": ["docs/upload.md"], "cosmetic": True}
 LIMIT = {"id": "limit", "title": "Reject quantity 0", "requirements": "Reject a zero quantity.",
          "acceptance": ["AC2"], "files": ["app/quote.py", "tests/test_quote.py"], "flags": ["money"]}
 
@@ -53,6 +53,16 @@ def changed(part, **changes):
     return {**part, **changes}
 
 
+def scenario(key, kind, criterion):
+    """Return the stored scenario the sandbox lists by default for one criterion."""
+    return {"id": key, "kind": kind, "when": f"{criterion} is checked", "expect": criterion, "criteria": ["AC1"],
+            "setup": "", "action": "", "source": "scope"}
+
+
+def listed(kind, criterion):
+    return {"kind": kind, "when": f"{criterion} is checked", "expect": criterion}
+
+
 def work(box, task, files):
     """Approve one part and have the fake implementer write files in its own worktree."""
     box.ok("approve", task=task)
@@ -63,6 +73,7 @@ def work(box, task, files):
     box.ok("verify", task=task)
     if box.record(task)["profile"]["name"] != "fast":
         box.ok("dispatch", "--role", "review", task=task)
+        box.case.assertEqual(box.certify(task=task).returncode, 0)
     return path
 
 
@@ -81,25 +92,27 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(
             [(part["task"], part["auto"], part["repo"], part["part"]) for part in (typo, limit)],
             [({"id": "T1-typo", "source": "ticket", "title": "Fix upload message"}, True, base["repo"],
-              {"of": "T1", "files": ["app/upload.py"],
+              {"of": "T1", "files": ["docs/upload.md"],
                "siblings": {"app/quote.py": "T1-limit", "tests/test_quote.py": "T1-limit"},
-               "acceptance": [CRITERIA[0]], "checks": ["true"]}),
+               "acceptance": [CRITERIA[0]], "checks": ["true"], "scenarios": [listed("happy", CRITERIA[0])]}),
              ({"id": "T1-limit", "source": "ticket", "title": "Reject quantity 0"}, True, base["repo"],
               {"of": "T1", "files": ["app/quote.py", "tests/test_quote.py"],
-               "siblings": {"app/upload.py": "T1-typo"},
-               "acceptance": [CRITERIA[1]], "checks": ["true"]})])
+               "siblings": {"docs/upload.md": "T1-typo"},
+               "acceptance": [CRITERIA[1]], "checks": ["true"], "scenarios": [listed("edge", CRITERIA[1])]})])
         shared = {key: base["scope"][key] for key in ("seams", "checks", "context_refs", "dependencies",
                                                       "assumptions", "blueprint")}
         self.assertEqual(
             [{key: value for key, value in part["scope"].items() if key != "sha256"} for part in (typo, limit)],
             [{"requirements": "Spell upload right.", "acceptance": [{"id": "AC1", "text": CRITERIA[0]}],
               "constraints": ["no new deps",
-                              "Another part owns app/quote.py, tests/test_quote.py; leave them unchanged"], **shared},
+                              "Another part owns app/quote.py, tests/test_quote.py; leave them unchanged"],
+              "scenarios": [scenario("H1", "happy", CRITERIA[0])], **shared},
              {"requirements": "Reject a zero quantity.", "acceptance": [{"id": "AC1", "text": CRITERIA[1]}],
-              "constraints": ["no new deps", "Another part owns app/upload.py; leave them unchanged"], **shared}])
+              "constraints": ["no new deps", "Another part owns docs/upload.md; leave them unchanged"],
+              "scenarios": [scenario("E1", "edge", CRITERIA[1])], **shared}])
         self.assertEqual(
             [tuple(part["profile"][key] for key in ("name", "estimate", "flags")) for part in (typo, limit)],
-            [("fast", [["app/upload.py", 2]], []),
+            [("fast", [["docs/upload.md", 2]], []),
              ("critical", [["app/quote.py", 10], ["tests/test_quote.py", 12]], ["money"])])
 
     def test_part_scope_file_reproduces_the_part_scope(self):
@@ -112,7 +125,8 @@ class SplitTest(unittest.TestCase):
 
         written = sorted(str(path.relative_to(run_dir(box, "T1-limit")))
                          for path in run_dir(box, "T1-limit").glob("*/*.md"))
-        self.assertEqual(output, f"scope {before['sha256'][:12]}: unchanged\n")
+        self.assertEqual(output, f"scope {before['sha256'][:12]}: unchanged\n"
+                                 f"E1 edge: {CRITERIA[1]} is checked -> {CRITERIA[1]}\n")
         self.assertEqual(box.record("T1-limit")["scope"], before)
         self.assertEqual(written, ["inputs/requirements.md", "qa/expectation.md"])
 
@@ -142,7 +156,7 @@ class SplitTest(unittest.TestCase):
         box = Sandbox(self, files=FILES)
         parent(box, flags=(), local=True)
         split(box, {**LIMIT, "flags": []}, TYPO)
-        work(box, "T1-typo", {"app/upload.py": "message = 'upload'\n"})
+        work(box, "T1-typo", {"docs/upload.md": "message: upload\n"})
 
         early = (box.run("gate"), box.ok("report"))
         work(box, "T1-limit", {"app/quote.py": "quantity = 1\n"})
@@ -155,10 +169,9 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(early[1].splitlines()[:3],
                          ["# Two changes", "Result: incomplete, not verified", "Profile: split"])
         self.assertEqual((gate.returncode, gate.stderr, gate.stdout),
-                         (0, "", "T1-typo: gate passed: lightweight verification, not Kiwi certified "
+                         (0, "", "T1-typo: gate passed: documentation only, checks passed, not Kiwi certified "
                                  "(local, unpublished)\n"
-                                 "T1-limit: gate passed: checks and independent review, not Kiwi certified "
-                                 "(local, unpublished)\n"))
+                                 "T1-limit: gate passed: Kiwi CERTIFIED (local, unpublished)\n"))
         header = "# Two changes\nResult: every part passed its profile's gates (local, unpublished)\nProfile: split"
         self.assertEqual(report, "\n\n".join([header, *parts]) + "\n")
         self.assertEqual(status, "mode: auto\nprofile: split\nT1-typo: fast, next: passed\n"
@@ -189,11 +202,11 @@ class SplitTest(unittest.TestCase):
             ([TYPO, changed(LIMIT, acceptance=["AC1", "AC2"])], "more than one part has criterion AC1"),
             ([TYPO, changed(LIMIT, acceptance=["AC2", "AC9"])], "the parent never declared criterion AC9"),
             ([TYPO, changed(LIMIT, files=["app/quote.py"])], "no part has file tests/test_quote.py"),
-            ([TYPO, changed(LIMIT, files=[*LIMIT["files"], "app/upload.py"])],
-             "more than one part has file app/upload.py"),
+            ([TYPO, changed(LIMIT, files=[*LIMIT["files"], "docs/upload.md"])],
+             "more than one part has file docs/upload.md"),
             ([TYPO, changed(LIMIT, files=[*LIMIT["files"], "app.py"])], "the parent never declared file app.py"),
-            ([TYPO, changed(LIMIT, files=[*LIMIT["files"], "./app/upload.py"])],
-             "more than one part has file app/upload.py"),
+            ([TYPO, changed(LIMIT, files=[*LIMIT["files"], "./docs/upload.md"])],
+             "more than one part has file docs/upload.md"),
             ([TYPO, changed(LIMIT, files=["/app/quote.py"])], "not a file path inside the repository: '/app/quote.py'"),
             ([TYPO, changed(LIMIT, files=["app/../../quote.py"])],
              "not a file path inside the repository: 'app/../../quote.py'"),
@@ -250,7 +263,7 @@ class SplitTest(unittest.TestCase):
         box = Sandbox(self, files=FILES)
         parent(box, task="same", flags=())
         parent(box, task="large", flags=())
-        box.ok("profile", "--change", "app/upload.py:2", "--change", "app/quote.py:400",
+        box.ok("profile", "--change", "docs/upload.md:2", "--change", "app/quote.py:400",
                "--change", "tests/test_quote.py:399", task="large")
         cases = (("same", [changed(TYPO, cosmetic=False), changed(LIMIT, flags=[])],
                   "every part is standard; run them as one task"),
@@ -266,7 +279,7 @@ class SplitTest(unittest.TestCase):
         box = Sandbox(self, files=FILES)
         parent(box, local=True)
         split(box)
-        path = work(box, "T1-typo", {"app/upload.py": "message = 'upload'\n"})
+        path = work(box, "T1-typo", {"docs/upload.md": "message: upload\n"})
         box.commit({"app/quote.py": "quantity = 1\n"}, cwd=path)
         (path / "tests/test_quote.py").write_text("assert False\n")
 
@@ -278,11 +291,11 @@ class SplitTest(unittest.TestCase):
     def test_dot_prefixed_paths_still_guard_sibling_files(self):
         box = Sandbox(self, files=FILES)
         parent(box, local=True)
-        box.ok("profile", "--change", "./app/upload.py:2", "--change", "./app/quote.py:10",
+        box.ok("profile", "--change", "./docs/upload.md:2", "--change", "./app/quote.py:10",
                "--change", "tests//test_quote.py:12")
-        split(box, changed(TYPO, files=["./app/upload.py"]),
+        split(box, changed(TYPO, files=["./docs/upload.md"]),
               changed(LIMIT, files=["app/./quote.py", "./tests/test_quote.py"]))
-        path = work(box, "T1-typo", {"app/upload.py": "message = 'upload'\n"})
+        path = work(box, "T1-typo", {"docs/upload.md": "message: upload\n"})
         box.commit({"app/quote.py": "quantity = 1\n"}, cwd=path)
 
         output = box.run("gate", task="T1-typo").stderr
@@ -296,10 +309,13 @@ class SplitTest(unittest.TestCase):
         split(box)
         before = records(box)
 
+        assigned = json.loads((run_dir(box, "T1-limit") / "scope.json").read_text())
+
         results = [box.scope(task="T1-limit", acceptance=["quantity 0 is logged"]),
                    box.scope(task="T1-limit", acceptance=[CRITERIA[1]], checks=["echo ok"])]
         untouched = records(box)
-        added = box.scope(task="T1-limit", acceptance=[CRITERIA[1], "it is logged"], checks=["true", "echo ok"])
+        added = box.scope(task="T1-limit", acceptance=[CRITERIA[1], "it is logged"], checks=["true", "echo ok"],
+                          scenarios=assigned["scenarios"])
 
         self.assertEqual([(result.returncode, result.stderr) for result in results],
                          [(1, f"refused: T1-limit must keep its assigned criterion: {CRITERIA[1]}\n"),
@@ -312,7 +328,7 @@ class SplitTest(unittest.TestCase):
         parent(box)
         split(box)
         record = box.record("T1-limit")
-        del record["part"]["acceptance"], record["part"]["checks"]
+        del record["part"]["acceptance"], record["part"]["checks"], record["part"]["scenarios"]
         box.record_path("T1-limit").write_text(json.dumps(record))
 
         result = box.scope(task="T1-limit", acceptance=["quantity 0 is logged"], checks=["echo ok"])
@@ -332,11 +348,11 @@ class SplitTest(unittest.TestCase):
         box = Sandbox(self, files=FILES)
         parent(box, flags=())
         split(box, {**LIMIT, "flags": []}, TYPO)
-        for task, files in (("T1-typo", {"app/upload.py": "message = 'upload'\n"}),
-                            ("T1-limit", {"app/quote.py": "quantity = 1\n"})):
+        for number, task, files in ((7, "T1-typo", {"docs/upload.md": "message: upload\n"}),
+                                    (8, "T1-limit", {"app/quote.py": "quantity = 1\n"})):
             path = work(box, task, files)
             box.git("push", "-q", "origin", f"feat/{task}", cwd=path)
-            box.ok("pr", "--number", "7", "--url", "https://example.invalid/pull/7",
+            box.ok("pr", "--number", str(number), "--url", f"https://example.invalid/pull/{number}",
                    "--head", box.git("rev-parse", "HEAD", cwd=path), task=task)
 
         output = box.ok("report")

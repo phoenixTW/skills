@@ -29,7 +29,7 @@ Shipped Claude routes start without MCP servers (`--strict-mcp-config`), which k
 
 ## Kiwi
 
-`T dispatch --role qa` requires passing checks and review on a clean head. The worker runs the installed `qa` skill against a pinned expectation file and writes artifacts into a fresh directory in the run record. `T qa` then runs Kiwi's validator against the retained event trace and accepts `CERTIFIED` only when the report names the current head and expectation. Kiwi's validator needs `jsonschema`; `uv` supplies it when present, or point `$PHOENIXTW_QA_PYTHON` at an interpreter that has it.
+`T dispatch --role qa` serves standard and critical runs and requires passing checks and review on a clean head. The worker runs the installed `qa` skill against a pinned expectation file, which lists the run's [required scenarios](execution-contract.md#scenarios-and-kiwi), and writes artifacts into a fresh directory in the run record. `T qa` then runs Kiwi's validator against the retained event trace and accepts `CERTIFIED` only when the report names the current head and expectation. Kiwi's validator needs `jsonschema`; `uv` supplies it when present, or point `$PHOENIXTW_QA_PYTHON` at an interpreter that has it.
 
 Native delegation tracing covers Claude Code and Codex workers only.
 

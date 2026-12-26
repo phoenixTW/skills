@@ -2,6 +2,7 @@
 """Check task-to-PR profile, override, route, config and escalation rules."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,9 @@ import policy
 
 
 def git(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True,
+                          env=env).stdout.strip()
 
 
 PLACEHOLDERS = {"schema_json": "{}", "schema_path": "s", "qa_dir": "q", "inputs_dir": "i", "skills_dir": "k"}
@@ -73,9 +76,10 @@ class ProfileTest(PolicyCase):
     def test_fast_needs_cosmetic_small_and_no_signal(self):
         rules = self.load()
         cases = (
-            ([("app.py", 4)], [], ("fast", [])),
+            ([("README.md", 4)], [], ("fast", [])),
             ([("docs/auth/notes.md", 2)], [], ("fast", [])),
-            ([("app.py", 51)], [], ("standard", [])),
+            ([("app.py", 4)], [], ("standard", ["code:app.py"])),
+            ([("README.md", 51)], [], ("standard", [])),
             ([("auth/session.py", 2)], [], ("critical", ["path:auth/session.py"])),
             ([("app.py", 1)], ["money"], ("critical", ["flag:money"])),
         )

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -32,7 +33,7 @@ structured = None
 if "--json-schema" in sys.argv or "--output-schema" in sys.argv:
     structured = {"verdict": plan.get("verdict", "clean"),
                   "reviewed_head": plan.get("head", head.group(1) if head else ""),
-                  "findings": plan.get("findings", [])}
+                  "findings": plan.get("findings", []), "uncovered": plan.get("uncovered", [])}
 message = plan.get("raw", json.dumps(structured) if structured else "done")
 if "qa" in plan:
     qa_dir = [sys.argv[i + 1] for i, part in enumerate(sys.argv) if part == "--add-dir"][-1]
@@ -40,6 +41,10 @@ if "qa" in plan:
     expectation = re.search(r"^Expectation: (.+) sha256=(\w+)$", prompt, re.M)
     report.setdefault("blueprint", {"path": expectation.group(1), "sha256": expectation.group(2)})
     report.setdefault("repositories", [{"candidate_revision": head.group(1)}])
+    listed = re.findall(r"^- ([HEF]\d+) \(", Path(expectation.group(1)).read_text(), re.M)
+    report.setdefault("required_scenario_ids", listed)
+    report.setdefault("scenarios", [{"id": key, "required": True, "status": "passed", "observed": f"{key} observed"}
+                                    for key in listed])
     Path(qa_dir, "qa-report.json").write_text(json.dumps(report))
 if name == "claude":
     events = [{"type": "system", "subtype": "init"},
@@ -73,6 +78,39 @@ print(f"{report['verdict']}: report consistency validated")
 '''
 
 
+FAKE_GH = r'''
+import json, os, subprocess, sys
+from pathlib import Path
+
+stage = Path(os.environ["FAKE_DIR"])
+plan = json.loads((stage / "plan.json").read_text()).get("gh", {})
+with (stage / "gh.jsonl").open("a") as calls:
+    calls.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd()}) + "\n")
+if sys.argv[1:3] == ["pr", "view"]:
+    if "view_stderr" in plan:
+        print(plan["view_stderr"], file=sys.stderr)
+        sys.exit(1)
+    records = [json.loads(path.read_text()) for path in stage.glob("runs/*/*/run.json")]
+    branch = next(run["repo"]["branch"] for run in records if run["pr"]["url"] == sys.argv[3])
+    shown = plan.get("pr_head") or subprocess.run(
+        ["git", "--git-dir", str(stage / "origin.git"), "rev-parse", f"refs/heads/{branch}"],
+        capture_output=True, text=True, check=True).stdout.strip()
+    print(plan.get("view_raw", json.dumps({"headRefOid": shown})))
+    sys.exit(0)
+if "stderr" in plan:
+    print(plan["stderr"], file=sys.stderr)
+else:
+    print(plan.get("raw", json.dumps(plan.get("checks", [{"name": "build", "bucket": "pass"}]))))
+sys.exit(plan.get("exit", 0))
+'''
+
+
+def default_scenarios(acceptance):
+    """Return one scenario per acceptance criterion."""
+    return [{"kind": "happy" if number == 1 else "edge", "when": f"{text} is checked", "expect": text,
+             "criteria": [f"AC{number}"]} for number, text in enumerate(acceptance, 1)]
+
+
 class Sandbox:
     """A bare origin, a clone of it and fake model CLIs, isolated from the user."""
 
@@ -86,9 +124,9 @@ class Sandbox:
         self.origin = self.stage / "origin.git"
         bin_dir = self.stage / "bin"
         bin_dir.mkdir()
-        for name in ("claude", "codex"):
+        for name, script in (("claude", FAKE_HARNESS), ("codex", FAKE_HARNESS), ("gh", FAKE_GH)):
             path = bin_dir / name
-            path.write_text(f"#!{sys.executable}\n{FAKE_HARNESS}")
+            path.write_text(f"#!{sys.executable}\n{script}")
             path.chmod(0o755)
         validator = self.stage / "qa-skill/scripts/validate.py"
         validator.parent.mkdir(parents=True)
@@ -136,6 +174,16 @@ class Sandbox:
         path = self.stage / "calls.jsonl"
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
+    def gh_calls(self):
+        path = self.stage / "gh.jsonl"
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def certify(self, task="T1", gh=None, **report):
+        """Have the fake Kiwi report on this head, then record its verdict."""
+        self.fake(claude={"qa": {"verdict": "CERTIFIED", **report}}, **({"gh": gh} if gh else {}))
+        self.ok("dispatch", "--role", "qa", task=task)
+        return self.run("qa", task=task)
+
     def command(self, *args, task="T1"):
         return [sys.executable, "-B", str(CLI), args[0], "--task", task, "--repo", str(self.repo), *args[1:]]
 
@@ -166,6 +214,7 @@ class Sandbox:
         scope = {"requirements": "Change the value.", "acceptance": ["value is 2"], "constraints": ["no new deps"],
                  "seams": ["app.value"], "checks": ["true"],
                  "context_refs": [{"path": "app.py", "why": "holds the value"}], **changes}
+        scope.setdefault("scenarios", default_scenarios(scope["acceptance"]))
         path = self.stage / "scope.json"
         path.write_text(json.dumps(scope))
         return self.run("scope", "--file", str(path), task=task)

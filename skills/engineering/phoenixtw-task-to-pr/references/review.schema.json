@@ -1,10 +1,11 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["verdict", "reviewed_head", "findings"],
+  "required": ["verdict", "reviewed_head", "findings", "uncovered"],
   "properties": {
     "verdict": {"type": "string", "enum": ["clean", "findings"]},
     "reviewed_head": {"type": "string"},
+    "uncovered": {"type": "array", "items": {"type": "string"}},
     "findings": {
       "type": "array",
       "items": {

@@ -136,7 +136,8 @@ def make_brief(directory, run, rules, role, notes=(), extra=()):
     extra = list(extra)
     if role.startswith("review") and worktree:
         patch = next_number(inputs, "diff.patch")
-        patch.write_text(gates.git(worktree, "diff", run["repo"]["base_sha"] + "...HEAD") + "\n", encoding="utf-8")
+        changes = gates.git(worktree, *gates.DIFF, run["repo"]["base_sha"] + "...HEAD")
+        patch.write_text(changes + "\n", encoding="utf-8")
         extra.append(f"## Diff\n- {patch}\n")
     budget = rules["budgets"]["brief_chars"]
     text, over = brief.build_brief(run, role, budget, head=current, inputs=inputs, notes=notes, extra=extra)

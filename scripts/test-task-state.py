@@ -109,7 +109,7 @@ class AutoTest(unittest.TestCase):
         box.ok("init", "--auto")
         box.scope()
 
-        box.ok("profile", "--change", "app.py:4", "--cosmetic")
+        box.ok("profile", "--change", "README.md:4", "--cosmetic")
 
         self.assertEqual(box.record()["profile"]["name"], "fast")
 
@@ -159,7 +159,8 @@ class EvidenceTest(unittest.TestCase):
 
         self.assertIn("resumed", output)
         self.assertEqual(status["stages"], {"plan": "done", "isolate": "done", "implement": "done",
-                                            "checks": "done", "review": "pending", "publish": "pending"})
+                                            "checks": "done", "review": "pending", "qa": "pending",
+                                            "publish": "pending"})
         self.assertEqual(status["next"], "review")
 
     def test_gate_refuses_missing_review(self):
@@ -257,7 +258,7 @@ class ProfileTest(unittest.TestCase):
     def test_override_down_holds_until_critical_signal_appears(self):
         box = Sandbox(self)
         box.start()
-        box.commit({f"part{n}.py": "x = 1\n" for n in range(8)})
+        box.commit({f"part{n}.md": "text\n" for n in range(8)})
 
         box.ok("profile", "--override", "fast", "--reason", "user asked")
         first = box.run("gate").stderr
@@ -279,8 +280,8 @@ class ProfileTest(unittest.TestCase):
 
     def test_adopted_work_is_at_least_standard(self):
         box = Sandbox(self)
-        box.start("--change", "app.py:1", "--cosmetic")
-        box.commit({"app.py": "value = 2\n"})
+        box.start("--change", "README.md:1", "--cosmetic")
+        box.commit({"README.md": "text\n"})
 
         box.ok("adopt")
 
@@ -291,7 +292,7 @@ class ProfileTest(unittest.TestCase):
         box.plan("--change", "app.py:4")
         logic = box.record()["profile"]
 
-        box.ok("profile", "--change", "app.py:4", "--cosmetic")
+        box.ok("profile", "--change", "README.md:4", "--cosmetic")
         cosmetic = box.record()["profile"]
 
         self.assertEqual([(item["name"], item["cosmetic"], item["chosen"]) for item in (logic, cosmetic)],
@@ -299,11 +300,11 @@ class ProfileTest(unittest.TestCase):
 
     def test_cosmetic_holds_only_while_the_change_is_not_restated(self):
         box = Sandbox(self)
-        box.plan("--change", "app.py:4", "--cosmetic")
+        box.plan("--change", "README.md:4", "--cosmetic")
 
         box.ok("profile")
         kept = box.record()["profile"]["name"]
-        box.ok("profile", "--change", "app.py:4")
+        box.ok("profile", "--change", "README.md:4")
 
         self.assertEqual((kept, box.record()["profile"]["name"]), ("fast", "standard"))
 
@@ -338,7 +339,7 @@ class ProfileTest(unittest.TestCase):
 
     def test_lowered_override_returns_to_the_recommendation_and_stays_chosen(self):
         box = Sandbox(self)
-        box.plan("--change", "app.py:200", "--override", "fast", "--reason", "user asked")
+        box.plan("--change", "README.md:200", "--override", "fast", "--reason", "user asked")
 
         box.ok("profile")
 
@@ -365,11 +366,11 @@ class ProfileTest(unittest.TestCase):
 
     def test_fast_record_without_cosmetic_does_not_have_to_rise(self):
         box = Sandbox(self)
-        box.start("--change", "app.py:2", "--cosmetic")
+        box.start("--change", "README.md:2", "--cosmetic")
         record = box.record()
         del record["profile"]["cosmetic"]
         box.record_path().write_text(json.dumps(record))
-        box.commit({"app.py": "value = 2\n"})
+        box.commit({"README.md": "text\n"})
 
         output = box.refused("gate")
 

@@ -10,6 +10,7 @@ and `T status` prints:
     implement: done
     checks: done
     review: pending
+    qa: pending
     publish: pending
     next: review
     open findings: none
