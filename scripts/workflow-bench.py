@@ -211,6 +211,31 @@ def codex_usage(temporary, since):
     return models, tool_calls, sessions
 
 
+def logged_usage(path):
+    """Read a Codex run log's session id and uncached input plus output."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    session = re.search(r'session id: ([0-9a-f-]+)|"thread_id":"([0-9a-f-]+)"', text)
+    if not session:
+        return "", 0
+    total = sum(int(found.replace(",", "")) for found in re.findall(r"^tokens used\n([\d,]+)$", text, re.M))
+    for event in lines(path):
+        usage = event.get("usage") if isinstance(event, dict) and event.get("type") == "turn.completed" else None
+        if usage:
+            total += usage["input_tokens"] - usage["cached_input_tokens"] + usage["output_tokens"]
+    return session.group(1) or session.group(2), total
+
+
+def unsaved_codex(temporary):
+    """Count ephemeral Codex runs, which leave no rollout; a floor, not a total."""
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    saved = {path.stem[-36:] for path in (home / "sessions").rglob("*.jsonl")}
+    skipped = ("plugin", "baseline-source", "coordinator.jsonl")
+    found = dict(logged_usage(path) for pattern in ("*.log", "*.jsonl") for path in temporary.rglob(pattern)
+                 if path.is_file() and path.relative_to(temporary).parts[0] not in skipped)
+    totals = [total for session, total in found.items() if session and total and session not in saved]
+    return {"sessions": len(totals), "uncached_input_plus_output": sum(totals)}
+
+
 def hidden_test(temporary, repo, fixture):
     """Run the withheld acceptance test against the newest task commit."""
     branches = git(repo, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads").split()
@@ -279,6 +304,7 @@ def main():
         "models": merge_usage(claude_models, codex_models),
         "tool_calls": claude_tools + codex_tools,
         "sessions": {"claude": claude_sessions, "codex": codex_sessions},
+        "unsaved_codex": unsaved_codex(temporary),
         "run_record": run_record(temporary),
     }
     (temporary / "result.json").write_text(json.dumps(result, indent=2) + "\n")
