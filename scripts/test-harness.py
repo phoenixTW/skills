@@ -41,7 +41,7 @@ class Flow(unittest.TestCase):
 
 class ProfileFlowTest(Flow):
     def test_fast_change_passes_with_checks_only(self):
-        box = self.build("--change", "app.py:2")
+        box = self.build("--change", "app.py:2", "--cosmetic")
         box.ok("verify")
         box.publish()
 
@@ -295,6 +295,151 @@ class GuardTest(Flow):
         output = box.refused("dispatch", "--role", "implement")
 
         self.assertIn("checks repair ladder spent", output)
+
+
+class PlanReviewTest(unittest.TestCase):
+    def build(self, *flags, profile=("--change", "app.py:4", "--flag", "money")):
+        box = Sandbox(self)
+        (box.repo / "PLAN.md").write_text("Intended plan\n")
+        box.ok("init", *(flags or ("--auto",)))
+        box.scope(blueprint="PLAN.md")
+        box.ok("profile", *profile)
+        return box
+
+    def test_auto_critical_run_is_approved_only_after_a_passing_plan_review(self):
+        box = self.build()
+
+        early = box.refused("approve")
+        reviewed = box.ok("review-plan")
+        box.ok("approve")
+
+        call, recorded = box.calls()[0], box.record()["calls"][0]
+        head = box.record()["repo"]["base_sha"]
+        self.assertIn("critical auto runs need a passing plan review; run review-plan", early)
+        self.assertEqual(reviewed, "plan review: passed\n")
+        self.assertEqual((models(box), recorded["effort"], call["argv"][call["argv"].index("--sandbox") + 1]),
+                         (["gpt-6.1-terra"], "high", "read-only"))
+        self.assertEqual((recorded["role"], recorded["access"], recorded["head"], recorded["artifact_dir"]),
+                         ("plan_review", "read", head, ""))
+        self.assertEqual(box.record()["evidence"]["plan"],
+                         {"scope_sha256": box.record()["scope"]["sha256"], "passed": True, "findings": [],
+                          "model": "gpt-6.1-terra", "round": 1})
+        for text in (f"Head: {head}", "Blueprint under review", "No code for this plan exists yet"):
+            self.assertIn(text, call["prompt"])
+        self.assertIn("plan_review gpt-6.1-terra: 1 call(s)", box.ok("report"))
+
+    def test_missing_blueprint_advice_differs_only_for_auto_runs(self):
+        outputs = []
+        for flags in (("--auto",), ()):
+            box = Sandbox(self)
+            box.ok("init", *flags)
+            box.scope()
+
+            outputs.append(box.ok("profile", "--change", "app.py:4", "--flag", "money").splitlines()[-1])
+
+        self.assertEqual(outputs, [
+            "critical needs a blueprint: write one, name it in the scope file, then run scope and review-plan",
+            "critical needs an accepted blueprint: stop and ask the user to run /blueprint",
+        ])
+
+    def test_minor_findings_are_printed_and_pass(self):
+        box = self.build()
+        box.fake(codex={"verdict": "findings", "findings": [FINDING, {**FINDING, "severity": "P3"}]})
+
+        output = box.ok("review-plan")
+
+        self.assertEqual(output.splitlines(), [
+            "[P2] Spec app.py:1: value read -> wrong. Fix: set 3",
+            "[P3] Spec app.py:1: value read -> wrong. Fix: set 3",
+            "plan review: passed",
+        ])
+        self.assertEqual(box.record()["findings"], [])
+
+    def test_edited_blueprint_needs_another_plan_review(self):
+        box = self.build()
+        box.ok("review-plan")
+        (box.repo / "PLAN.md").write_text("Another plan\n")
+        box.scope(blueprint="PLAN.md")
+
+        output = box.refused("approve")
+
+        self.assertIn("run review-plan", output)
+
+    def test_late_rise_to_critical_waits_for_a_plan_review(self):
+        box = self.build(profile=("--change", "app.py:200"))
+        box.ok("approve")
+        box.isolate()
+        box.commit({"app.py": "value = 2\n"})
+        box.ok("profile", "--flag", "money")
+
+        waiting = (box.status()["stages"]["plan"], box.refused("dispatch", "--role", "implement"),
+                   box.refused("gate"))
+        box.ok("review-plan")
+
+        self.assertEqual(waiting[0], "pending")
+        self.assertIn("run review-plan", waiting[1])
+        self.assertIn("missing: plan review", waiting[2])
+        self.assertEqual(box.status()["stages"]["plan"], "done")
+        self.assertIn(f"Head: {box.git('rev-parse', 'HEAD')}", box.calls()[0]["prompt"])
+
+    def test_second_failed_plan_review_blocks_until_unblocked(self):
+        box = self.build()
+        box.fake(codex={"verdict": "findings", "findings": [{**FINDING, "severity": "P1"}]})
+
+        first = box.refused("review-plan")
+        unblocked = box.record()["blockers"]
+        box.refused("review-plan")
+        blocked = (box.record()["blockers"], box.refused("approve"), box.refused("review-plan"), len(box.calls()))
+        box.ok("unblock", "--reason", "user allows two more")
+        reset = box.record()["failures"]["plan"]
+        box.refused("review-plan")
+
+        self.assertTrue(first.endswith("plan review: failed\n"), first)
+        self.assertEqual((unblocked, blocked[0], blocked[3]), ([], ["plan review failed 2 rounds"], 2))
+        self.assertIn("run review-plan", blocked[1])
+        self.assertIn("run is blocked", blocked[2])
+        self.assertEqual((reset, box.record()["failures"]["plan"], box.record()["blockers"]), (0, 1, []))
+
+    def test_passing_plan_review_resets_the_failed_count(self):
+        box = self.build()
+        box.fake(codex={"verdict": "findings", "findings": [{**FINDING, "severity": "P0"}]})
+        box.refused("review-plan")
+
+        box.fake()
+        box.ok("review-plan")
+
+        self.assertEqual((box.record()["failures"]["plan"], box.record()["evidence"]["plan"]["round"]), (0, 2))
+
+    def test_unusable_reviewer_records_only_the_call(self):
+        missing = {"harnesses": {"codex": {"read": ["phoenix-no-such-cli", "{model}"]}}}
+        cases = (({"raw": "looks good"}, {}, "failed"), ({"head": "0" * 40}, {}, "failed"),
+                 ({"sleep": 30}, {"timeouts": {"dispatch_seconds": 1}}, "timeout"), ({}, missing, "unavailable"))
+
+        outcomes = []
+        for behavior, config, _ in cases:
+            box = self.build()
+            box.fake(codex=behavior)
+            box.config.write_text(json.dumps(config))
+
+            box.refused("review-plan")
+
+            record = box.record()
+            outcomes.append(("plan" in record["evidence"], record["failures"].get("plan", 0),
+                             [call["status"] for call in record["calls"]]))
+
+        self.assertEqual(outcomes, [(False, 0, [status]) for _, _, status in cases])
+
+    def test_plan_review_needs_a_current_scope_with_a_blueprint(self):
+        box = self.build()
+        (box.repo / "PLAN.md").write_text("Edited plan\n")
+        stale = box.refused("review-plan")
+        box.scope()
+
+        bare = box.refused("review-plan")
+
+        self.assertIn("record the current scope first", stale)
+        self.assertIn("needs a blueprint", bare)
+        self.assertEqual(box.calls(), [])
 
 
 class RepairTest(Flow):

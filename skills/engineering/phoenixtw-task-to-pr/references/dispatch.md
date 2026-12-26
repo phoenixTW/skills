@@ -4,6 +4,8 @@
 
 A dispatch can run for many minutes. Start it in the background and wait for its exit. It exits non-zero and records no evidence when the worker fails, times out, is unavailable or returns an unusable verdict. Read the log it names, fix the cause and rerun that stage.
 
+`T review-plan` sends the scope's blueprint to the `review_critical` route read-only and records the findings. Run and troubleshoot it like a dispatch.
+
 A Codex-hosted coordinator needs network approval for the `claude` and `gh` calls.
 
 ## Routes

@@ -54,12 +54,12 @@ class ProfileTest(PolicyCase):
     def test_recommends_by_size_and_risk(self):
         rules = self.load()
         cases = (
-            ([("app.py", 4)], [], ("fast", [])),
+            ([("app.py", 4)], [], ("standard", [])),
             ([("a.py", 40), ("b.py", 40), ("c.py", 40), ("d.py", 40), ("e.py", 40)], [], ("standard", [])),
             ([("a.py", 51)], [], ("standard", [])),
             ([("auth/session.py", 2)], [], ("critical", ["path:auth/session.py"])),
             ([("db/migrations/002.sql", 2)], [], ("critical", ["path:db/migrations/002.sql"])),
-            ([("docs/auth/notes.md", 2)], [], ("fast", [])),
+            ([("docs/auth/notes.md", 2)], [], ("standard", [])),
             ([("app.py", 800)], [], ("critical", ["size"])),
             ([(f"f{n}.py", 1) for n in range(20)], [], ("critical", ["size"])),
             ([("app.py", 1)], ["money"], ("critical", ["flag:money"])),
@@ -67,6 +67,20 @@ class ProfileTest(PolicyCase):
         )
 
         results = [policy.recommend_profile(rules, changes, flags) for changes, flags, _ in cases]
+
+        self.assertEqual(results, [expected for _, _, expected in cases])
+
+    def test_fast_needs_cosmetic_small_and_no_signal(self):
+        rules = self.load()
+        cases = (
+            ([("app.py", 4)], [], ("fast", [])),
+            ([("docs/auth/notes.md", 2)], [], ("fast", [])),
+            ([("app.py", 51)], [], ("standard", [])),
+            ([("auth/session.py", 2)], [], ("critical", ["path:auth/session.py"])),
+            ([("app.py", 1)], ["money"], ("critical", ["flag:money"])),
+        )
+
+        results = [policy.recommend_profile(rules, changes, flags, cosmetic=True) for changes, flags, _ in cases]
 
         self.assertEqual(results, [expected for _, _, expected in cases])
 

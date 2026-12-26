@@ -143,32 +143,32 @@ class Sandbox:
         return subprocess.run(self.command(*args, task=task), cwd=self.stage, env=self.env,
                               capture_output=True, text=True, timeout=120)
 
-    def ok(self, *args):
-        result = self.run(*args)
+    def ok(self, *args, task="T1"):
+        result = self.run(*args, task=task)
         self.case.assertEqual(result.returncode, 0, f"{args}\n{result.stdout}\n{result.stderr}")
         return result.stdout
 
-    def refused(self, *args):
-        result = self.run(*args)
+    def refused(self, *args, task="T1"):
+        result = self.run(*args, task=task)
         self.case.assertEqual(result.returncode, 1, f"{args}\n{result.stdout}\n{result.stderr}")
         return result.stdout + result.stderr
 
-    def status(self):
-        return json.loads(self.ok("status", "--json"))
+    def status(self, task="T1"):
+        return json.loads(self.ok("status", "--json", task=task))
 
-    def record_path(self):
-        return next((self.stage / "runs").glob("*/T1/run.json"))
+    def record_path(self, task="T1"):
+        return next((self.stage / "runs").glob(f"*/{task}/run.json"))
 
-    def record(self):
-        return json.loads(self.record_path().read_text())
+    def record(self, task="T1"):
+        return json.loads(self.record_path(task).read_text())
 
-    def scope(self, **changes):
+    def scope(self, task="T1", **changes):
         scope = {"requirements": "Change the value.", "acceptance": ["value is 2"], "constraints": ["no new deps"],
                  "seams": ["app.value"], "checks": ["true"],
                  "context_refs": [{"path": "app.py", "why": "holds the value"}], **changes}
         path = self.stage / "scope.json"
         path.write_text(json.dumps(scope))
-        return self.run("scope", "--file", str(path))
+        return self.run("scope", "--file", str(path), task=task)
 
     def plan(self, *profile_args, local=False, **scope):
         self.ok("init", "--title", "Change value", *(["--local"] if local else []))
@@ -177,9 +177,12 @@ class Sandbox:
         self.ok("profile", *(profile_args or ("--change", "app.py:200")))
         self.ok("approve", "--publish", "push", "--publish", "pr")
 
-    def isolate(self):
-        self.git("worktree", "add", "-q", "-b", "feat/task", str(self.worktree), "origin/main", cwd=self.repo)
-        self.ok("workspace", "--path", str(self.worktree))
+    def isolate(self, task="T1"):
+        branch = "feat/task" if task == "T1" else f"feat/{task}"
+        path = self.worktree if task == "T1" else self.stage / f"worktree-{task}"
+        self.git("worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=self.repo)
+        self.ok("workspace", "--path", str(path), task=task)
+        return path
 
     def start(self, *profile_args, **options):
         self.plan(*profile_args, **options)

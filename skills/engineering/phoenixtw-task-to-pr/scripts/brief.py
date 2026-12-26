@@ -10,6 +10,7 @@ COMPANIONS = {
     "mechanical": (),
     "review": ("code-review",),
     "review_critical": ("code-review",),
+    "plan_review": (),
     "qa": ("qa",),
 }
 ROLE_RULES = {
@@ -24,6 +25,14 @@ ROLE_RULES = {
         "Review the full diff on two axes, Standards and Spec, using the code-review briefs.",
         "Report a finding only with a location, trigger, consequence, fix and severity P0-P3.",
         "Do not repeat a rejected finding unless you can refute its recorded evidence.",
+        "Set reviewed_head to the Head above. Use verdict clean only with no findings.",
+    ],
+    "plan": [
+        "No code for this plan exists yet: judge the plan, not an implementation.",
+        "Would following it meet every acceptance criterion and constraint? Read the code it names.",
+        "Report P0 or P1 only when following the plan would break a criterion, lose data, open a security "
+        "hole or contradict the repository.",
+        "Check each assumption against the repository and the requirements.",
         "Set reviewed_head to the Head above. Use verdict clean only with no findings.",
     ],
     "qa": [
@@ -51,9 +60,17 @@ def finding_line(finding):
     return f"{text} (evidence: {finding['evidence']})" if finding["evidence"] else text
 
 
+def brief_kind(role):
+    if role == "plan_review":
+        return "plan"
+    return "review" if role.startswith("review") else "qa" if role == "qa" else "implement"
+
+
 def build_brief(run, role, budget, *, head, inputs, notes=(), extra=()):
     """Return the brief and whether its required content alone exceeds budget."""
-    kind = "review" if role.startswith("review") else "qa" if role == "qa" else "implement"
+    kind = brief_kind(role)
+    worktree = run["repo"]["worktree"] or (run["repo"]["path"] if kind == "plan" else "")
+    blueprint = "Blueprint under review" if kind == "plan" else "Accepted blueprint"
     scope = run["scope"]
     findings = {status: [finding_line(f) for f in run["findings"] if f["status"] == status]
                 for status in ("open", "rejected", "fixed")}
@@ -64,18 +81,19 @@ def build_brief(run, role, budget, *, head, inputs, notes=(), extra=()):
             assessment = rules.parent / "references/assessment.md"
             skills.append(str(assessment if assessment.is_file() else rules))
     header = [f"# {role}: {run['task']['title'] or run['task']['id']}",
-              f"Task: {run['task']['id']}", f"Worktree: {run['repo']['worktree']}",
+              f"Task: {run['task']['id']}", f"Worktree: {worktree}",
               f"Base: {run['repo']['base_sha']}", f"Head: {head}", ""]
     required = [
         "\n".join(header),
         section("Acceptance criteria", [f"{item['id']}: {item['text']}" for item in scope["acceptance"]]),
         section("Constraints", scope["constraints"]),
+        section("Assumptions made without the user", scope.get("assumptions", [])),
         section("Test seams", scope["seams"]),
         section("Mandatory checks", scope["checks"]),
         section("Context (read what you need)",
                 [f"{ref['path']}: {ref['why']}" for ref in scope["context_refs"]]
                 + [f"Full requirements: {inputs / 'requirements.md'}"]
-                + ([f"Accepted blueprint: {inputs / 'blueprint.md'}"] if scope["blueprint"]["path"] else [])),
+                + ([f"{blueprint}: {inputs / 'blueprint.md'}"] if scope["blueprint"]["path"] else [])),
         section("Read these skills", skills),
         section("Open findings", findings["open"]),
         section("Rejected findings", findings["rejected"]),

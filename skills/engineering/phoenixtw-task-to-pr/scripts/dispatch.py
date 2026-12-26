@@ -18,6 +18,7 @@ from store import (add_finding, find_finding, load_rules, locked_run, make_brief
 
 SCHEMA = brief.SKILL_DIR / "references/review.schema.json"
 COUNTED_FIXES = ("checks", "qa")
+PLAN_REFUSAL = "critical auto runs need a passing plan review; run review-plan"
 ACCESS = {"implement": "write", "mechanical": "write", "review": "read", "qa": "execute"}
 
 
@@ -81,6 +82,8 @@ def preconditions(run, args):
         raise policy.PolicyError(f"run is blocked: {'; '.join(run['blockers'])}; unblock on the user's say")
     if run["profile"].get("name") == "critical" and not run["scope"]["blueprint"]["path"]:
         raise policy.PolicyError("critical needs an accepted blueprint: ask the user to run /blueprint")
+    if not gates.plan_reviewed(run):
+        raise policy.PolicyError(PLAN_REFUSAL)
     if args.role in ("review", "qa"):
         if not gates.commits_ahead(worktree, run["repo"]["base_sha"]):
             raise policy.PolicyError("commit the change before review or QA")
@@ -124,6 +127,19 @@ def failed_checks_note(run, args):
                                            for item in failed)] if failed else []
 
 
+def invoke_route(directory, rules, route_role, role, access, prompt, cwd, extra=()):
+    """Run one configured route; return the call to record and its outcome."""
+    log = next_number(directory / "logs", f"{role}.jsonl")
+    placeholders = {"schema_json": json.dumps(json.loads(SCHEMA.read_text())), "schema_path": str(SCHEMA),
+                    "inputs_dir": str(directory / "inputs"), "skills_dir": str(brief.SKILL_DIR.parent),
+                    **dict(extra)}
+    route = policy.resolve_route(rules, route_role, access, placeholders)
+    outcome = harness.invoke(route, prompt, cwd, rules["timeouts"]["dispatch_seconds"], log)
+    call = {"role": role, "harness": route.harness, "model": route.model, "effort": route.effort,
+            "access": access, "log": str(log)}
+    return call, outcome
+
+
 def send(directory, run, rules, role, args):
     """Run the role's route on a fresh brief; return what a record needs."""
     worktree = run["repo"]["worktree"]
@@ -131,16 +147,25 @@ def send(directory, run, rules, role, args):
     extra, artifacts = extra_sections(directory, run, args, head)
     extra += failed_checks_note(run, args)
     prompt = make_brief(directory, run, rules, role, notes=args.note, extra=extra)
-    log = next_number(directory / "logs", f"{role}.jsonl")
-    access = ACCESS[args.role]
-    placeholders = {"schema_json": json.dumps(json.loads(SCHEMA.read_text())), "schema_path": str(SCHEMA),
-                    "inputs_dir": str(directory / "inputs"), "skills_dir": str(brief.SKILL_DIR.parent),
-                    **({"qa_dir": str(artifacts)} if artifacts else {})}
-    route = policy.resolve_route(rules, role, access, placeholders)
-    outcome = harness.invoke(route, prompt, worktree, rules["timeouts"]["dispatch_seconds"], log)
-    call = {"role": role, "harness": route.harness, "model": route.model, "effort": route.effort,
-            "access": access, "log": str(log), "head": head, "fingerprint": before, "artifact_dir": str(artifacts)}
-    return call, outcome
+    call, outcome = invoke_route(directory, rules, role, role, ACCESS[args.role], prompt, worktree,
+                                 {"qa_dir": str(artifacts)} if artifacts else {})
+    return {**call, "head": head, "fingerprint": before, "artifact_dir": str(artifacts)}, outcome
+
+
+def add_call(run, call, outcome):
+    call.update({key: value for key, value in outcome.items() if key not in ("message", "structured")})
+    run["calls"].append(call)
+
+
+def call_summary(call, outcome):
+    return f"{call['role']} via {call['harness']} {call['model']} ({call['effort']}): {outcome['status']} " \
+           f"in {outcome['seconds']}s"
+
+
+def require_ok(call, outcome):
+    if outcome["status"] != "ok":
+        raise policy.PolicyError(f"{call_summary(call, outcome)}; {outcome.get('error', 'see the log')}; "
+                                 f"log {call['log']}")
 
 
 def check_unchanged(run, args, call):
@@ -178,13 +203,10 @@ def command_dispatch(args):
     call, outcome = send(directory, run, rules, role, args)
     with locked_run(directory) as run:
         findings = settle(run, args, call, outcome)
-        call.update({key: value for key, value in outcome.items() if key not in ("message", "structured")})
-        run["calls"].append(call)
+        add_call(run, call, outcome)
         record(run, args, call, findings, gate)
-    summary = f"{role} via {call['harness']} {call['model']} ({call['effort']}): {outcome['status']} in {outcome['seconds']}s"
-    if outcome["status"] != "ok":
-        raise policy.PolicyError(f"{summary}; {outcome.get('error', 'see the log')}; log {call['log']}")
-    print(summary)
+    require_ok(call, outcome)
+    print(call_summary(call, outcome))
     report(run, outcome, findings)
 
 
@@ -317,3 +339,66 @@ def command_qa(args):
     print(f"Kiwi verdict: {verdict}" + "".join(f"\n- {problem}" for problem in problems))
     print(f"evidence: {artifacts}")
     return 0 if verdict == "CERTIFIED" else 1
+
+
+def plan_preconditions(run):
+    if not gates.scope_current(run):
+        raise policy.PolicyError("record the current scope first")
+    if not run["scope"]["blueprint"]["path"]:
+        raise policy.PolicyError("review-plan needs a blueprint in the current scope")
+    if run["blockers"]:
+        raise policy.PolicyError(f"run is blocked: {'; '.join(run['blockers'])}; unblock on the user's say")
+
+
+def send_plan(directory, run, rules):
+    """Ask the critical reviewer, read-only, to judge the blueprint."""
+    worktree = gates.live_worktree(run)
+    cwd = worktree or run["repo"]["path"]
+    head = gates.head(worktree) if worktree else run["repo"]["base_sha"]
+    before = {"tree": gates.git(cwd, "rev-parse", f"{head}^{{tree}}"), "scope_sha256": run["scope"]["sha256"],
+              "base_sha": run["repo"]["base_sha"]}
+    view = {**run, "repo": {**run["repo"], "worktree": worktree}}
+    prompt = make_brief(directory, view, rules, "plan_review")
+    call, outcome = invoke_route(directory, rules, "review_critical", "plan_review", "read", prompt, cwd)
+    return {**call, "head": head, "fingerprint": before, "artifact_dir": ""}, outcome
+
+
+def plan_findings(call, outcome):
+    if outcome["status"] != "ok":
+        return None
+    try:
+        return harness.check_review(outcome.get("structured"), call["head"])
+    except ValueError as error:
+        outcome.update(status="failed", error=str(error))
+        return None
+
+
+def record_plan(run, rules, call, findings):
+    """Record the verdict; repeated failures in a row block the run."""
+    passed = not any(item["severity"] in gates.BLOCKING_PRIORITIES for item in findings)
+    previous = run["evidence"].get("plan", {})
+    run["evidence"]["plan"] = {"scope_sha256": call["fingerprint"]["scope_sha256"], "passed": passed,
+                               "findings": findings, "model": call["model"],
+                               "round": previous.get("round", 0) + 1}
+    failed = 0 if passed else run["failures"].get("plan", 0) + 1
+    run["failures"]["plan"] = failed
+    if failed >= rules["retries"]["max_review_rounds"]:
+        block(run, f"plan review failed {failed} rounds")
+    return passed
+
+
+def command_review_plan(args):
+    directory = run_dir(args)
+    run = read_run(directory)
+    plan_preconditions(run)
+    rules = load_rules(run)
+    call, outcome = send_plan(directory, run, rules)
+    findings = plan_findings(call, outcome)
+    with locked_run(directory) as run:
+        add_call(run, call, outcome)
+        passed = findings is not None and record_plan(run, rules, call, findings)
+    require_ok(call, outcome)
+    for item in findings:
+        print(f"[{item['severity']}] {finding_detail(item)}")
+    print(f"plan review: {'passed' if passed else 'failed'}")
+    return 0 if passed else 1

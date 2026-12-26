@@ -1,7 +1,6 @@
 """Record one task-to-PR run: resume it, gate it and report it from evidence."""
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -11,13 +10,16 @@ import dispatch
 import gates
 import harness
 import policy
-from store import (SCHEMA_VERSION, add_finding, common_dir, find_finding, load_rules, locked_run, make_brief, next_number,
-                   read_run, reopen, require_approval, require_worktree, run_dir, write_run)
+import split
+from planning import build_profile, new_run, parse_scope, write_scope_files
+from store import (add_finding, common_dir, find_finding, load_rules, locked_run, make_brief, next_number, read_run,
+                   reopen, require_approval, require_worktree, run_dir, write_run)
 
 
 PUBLICATION = ("push", "pr", "review", "reply", "resolve")
 SEVERITIES = ("P0", "P1", "P2", "P3")
 TAIL_LINES = 40
+SPLIT_PARENT_COMMANDS = ("init", "status", "gate", "report", "split")
 
 
 def resume(directory, args):
@@ -29,6 +31,8 @@ def resume(directory, args):
                                      "different options need a new task id")
         if args.push_remote:
             recorded["push_remote"] = args.push_remote
+        if args.auto:
+            run["auto"] = True
     print(f"resumed {directory}")
 
 
@@ -46,76 +50,12 @@ def command_init(args):
     base_sha = gates.git(repo, "rev-parse", "--verify", f"{base_ref}^{{commit}}")
     policy.load_policy(repo, base_sha)
     directory.mkdir(parents=True, exist_ok=True)
-    run = {
-        "schema_version": SCHEMA_VERSION,
-        "task": {"id": args.task, "source": args.source, "title": args.title},
-        "scope": {},
-        "approval": {"scope_sha256": "", "publication": []},
-        "profile": {},
-        "repo": {"path": repo, "worktree": "", "branch": "", "push_remote": args.push_remote or "origin",
-                 "base_ref": base_ref, "base_sha": base_sha, "local": args.local},
-        "evidence": {"implement": {}, "checks": {}, "review": {}, "qa": {}},
-        "failures": {"checks": 0, "review": 0, "qa": 0},
-        "findings": [], "blockers": [], "unblocks": [], "calls": [],
-        "pr": {"number": None, "url": "", "head": ""},
-        "progress": {"current": "plan", "completed": []},
-    }
+    task = {"id": args.task, "source": args.source, "title": args.title}
+    location = {"path": repo, "worktree": "", "branch": "", "push_remote": args.push_remote or "origin",
+                "base_ref": base_ref, "base_sha": base_sha, "local": args.local}
+    run = new_run(task, location, args.auto)
     write_run(directory, run)
-    print(f"created {directory}\nbase {base_ref} {base_sha}")
-
-
-def text_list(data, key):
-    value = data.get(key, [])
-    if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
-        raise policy.PolicyError(f"scope {key} must be a list of non-empty strings")
-    return value
-
-
-def parse_scope(data, repo):
-    if not isinstance(data, dict):
-        raise policy.PolicyError("scope must be a JSON object")
-    requirements = data.get("requirements")
-    if not isinstance(requirements, str) or not requirements.strip():
-        raise policy.PolicyError("scope needs requirements text")
-    acceptance = [{"id": f"AC{number}", "text": text}
-                  for number, text in enumerate(text_list(data, "acceptance"), 1)]
-    if not acceptance:
-        raise policy.PolicyError("scope needs at least one acceptance criterion")
-    checks = text_list(data, "checks")
-    if not checks:
-        raise policy.PolicyError("scope needs at least one mandatory check command")
-    references = data.get("context_refs", [])
-    if not isinstance(references, list) or not all(
-            isinstance(ref, dict) and ref.get("path") and ref.get("why") for ref in references):
-        raise policy.PolicyError("each context_refs entry needs path and why")
-    blueprint = {"path": "", "sha256": ""}
-    if data.get("blueprint"):
-        if not isinstance(data["blueprint"], str):
-            raise policy.PolicyError("scope blueprint must be a path")
-        path = (Path(repo) / data["blueprint"]).resolve()
-        if not path.is_file():
-            raise policy.PolicyError(f"blueprint not found: {path}")
-        blueprint = {"path": str(path), "sha256": gates.file_sha(path)}
-    scope = {"requirements": requirements, "acceptance": acceptance, "constraints": text_list(data, "constraints"),
-             "seams": text_list(data, "seams"), "checks": checks, "blueprint": blueprint,
-             "context_refs": references, "dependencies": text_list(data, "dependencies")}
-    hashed = [requirements, acceptance, scope["constraints"], checks, blueprint["sha256"]]
-    scope["sha256"] = hashlib.sha256(json.dumps(hashed, sort_keys=True).encode()).hexdigest()
-    return scope
-
-
-def write_scope_files(directory, scope):
-    inputs = directory / "inputs"
-    inputs.mkdir(exist_ok=True)
-    (inputs / "requirements.md").write_text(scope["requirements"].rstrip() + "\n", encoding="utf-8")
-    if scope["blueprint"]["path"]:
-        (inputs / "blueprint.md").write_bytes(Path(scope["blueprint"]["path"]).read_bytes())
-    criteria = "".join(f"- {item['id']}: {item['text']}\n" for item in scope["acceptance"])
-    constraints = "".join(f"- {item}\n" for item in scope["constraints"])
-    (directory / "qa").mkdir(exist_ok=True)
-    (directory / "qa/expectation.md").write_text(
-        f"# Expectation\n\n{scope['requirements'].rstrip()}\n\n## Acceptance criteria\n\n{criteria}"
-        + (f"\n## Constraints\n\n{constraints}" if constraints else ""), encoding="utf-8")
+    print(f"created {directory}\nbase {base_ref} {base_sha}" + ("\nmode: auto" if args.auto else ""))
 
 
 def command_scope(args):
@@ -146,26 +86,22 @@ def command_profile(args):
     with locked_run(run_dir(args)) as run:
         rules = load_rules(run)
         previous = run["profile"]
+        cosmetic = args.cosmetic or not estimate and previous.get("cosmetic", False)
         estimate = estimate or [tuple(item) for item in previous.get("estimate", [])]
         worktree = gates.live_worktree(run)
         actual = gates.changed_files(worktree, run["repo"]["base_sha"]) if worktree else []
         flags = sorted(set(previous.get("flags", [])) | set(args.flag))
-        recommended, signals = policy.recommend_profile(rules, actual or estimate, flags)
         adopted = run["evidence"]["implement"].get("adopted", False)
-        if adopted and recommended == "fast":
-            recommended = "standard"
-        name = policy.apply_override(recommended, signals, args.override, args.reason)
-        if adopted and name == "fast":
-            raise policy.PolicyError("adopted commits need at least the standard profile")
-        lowered = policy.PROFILES.index(name) < policy.PROFILES.index(recommended)
-        run["profile"] = {"name": name, "recommended": recommended, "signals": signals, "overridden": lowered,
-                          "reason": args.reason if name != recommended else "", "flags": flags,
-                          "estimate": estimate}
+        run["profile"] = profile = build_profile(rules, estimate, flags, cosmetic, args.override, args.reason,
+                                                 actual, adopted)
         has_blueprint = bool(run["scope"].get("blueprint", {}).get("path"))
-    print(f"profile: {name} (recommended {recommended}; signals: {', '.join(signals) or 'none'})")
-    print(f"gates: {', '.join(policy.GATES[name])}")
-    if name == "critical" and not has_blueprint:
-        print("critical needs an accepted blueprint: stop and ask the user to run /blueprint")
+        auto = run.get("auto")
+    print(f"profile: {profile['name']} (recommended {profile['recommended']}; "
+          f"signals: {', '.join(profile['signals']) or 'none'})")
+    print(f"gates: {', '.join(policy.GATES[profile['name']])}")
+    if profile["name"] == "critical" and not has_blueprint:
+        print("critical needs a blueprint: write one, name it in the scope file, then run scope and review-plan"
+              if auto else "critical needs an accepted blueprint: stop and ask the user to run /blueprint")
 
 
 def command_approve(args):
@@ -176,7 +112,10 @@ def command_approve(args):
     with locked_run(run_dir(args)) as run:
         if not gates.scope_current(run) or not run["profile"]:
             raise policy.PolicyError("record scope and profile before approval")
-        run["approval"] = {"scope_sha256": run["scope"]["sha256"], "publication": sorted(set(args.publish))}
+        if not gates.plan_reviewed(run):
+            raise policy.PolicyError(dispatch.PLAN_REFUSAL)
+        run["approval"] = {"scope_sha256": run["scope"]["sha256"], "publication": sorted(set(args.publish)),
+                           "by": "auto" if run.get("auto") else "user"}
     print(f"approved; publication: {', '.join(sorted(set(args.publish))) or 'none'}")
 
 
@@ -315,9 +254,11 @@ def command_block(args):
 
 def command_unblock(args):
     with locked_run(run_dir(args)) as run:
+        if run.get("part", {}).get("superseded"):
+            raise policy.PolicyError(f"{args.task} was superseded; continue {run['part']['of']}")
         run["unblocks"].append({"reason": args.reason, "cleared": run["blockers"]})
         run["blockers"] = []
-        run["failures"] = {"checks": 0, "review": 0, "qa": 0}
+        run["failures"] = {"checks": 0, "review": 0, "qa": 0, "plan": 0}
         for finding in run["findings"]:
             finding["reopened"] = 0
     print("unblocked; retry counters reset")
@@ -326,16 +267,29 @@ def command_unblock(args):
 def summarize(run):
     gates.fetch_base(run)
     states = gates.stages(run)
-    return {"profile": run["profile"].get("name", ""), "stages": states, "next": gates.next_stage(states),
-            "drift": gates.base_drift(run), "blockers": run["blockers"],
+    return {"profile": run["profile"].get("name", ""), "auto": bool(run.get("auto")), "stages": states,
+            "next": gates.next_stage(states), "drift": gates.base_drift(run), "blockers": run["blockers"],
             "open_findings": [finding["id"] for finding in run["findings"] if finding["status"] == "open"]}
 
 
+def split_status(directory, run, as_json):
+    gates.fetch_base(run)
+    summary = split.summarize(directory, run)
+    print(json.dumps(summary, indent=2) if as_json else "\n".join(split.status_lines(summary)))
+
+
 def command_status(args):
-    summary = summarize(read_run(run_dir(args)))
-    if getattr(args, "json", False):
+    directory = run_dir(args)
+    run = read_run(directory)
+    as_json = getattr(args, "json", False)
+    if run.get("split"):
+        return split_status(directory, run, as_json)
+    summary = summarize(run)
+    if as_json:
         print(json.dumps(summary, indent=2))
         return
+    if summary["auto"]:
+        print("mode: auto")
     print(f"profile: {summary['profile'] or 'not set'}")
     for stage, state in summary["stages"].items():
         print(f"{stage}: {state}")
@@ -351,9 +305,24 @@ def verdict_label(run):
     return f"{label} (local, unpublished)" if run["repo"]["local"] else label
 
 
+def gate_split(directory, run):
+    parts = split.load_parts(directory, run)
+    failures = [f"{part['task']['id']}: {failure}" for part in parts
+                for failure in gates.gate_failures(part, load_rules(part))]
+    if failures:
+        print("\n".join(failures), file=sys.stderr)
+        return 1
+    for part in parts:
+        print(f"{part['task']['id']}: gate passed: {verdict_label(part)}")
+    return 0
+
+
 def command_gate(args):
-    run = read_run(run_dir(args))
+    directory = run_dir(args)
+    run = read_run(directory)
     gates.fetch_base(run)
+    if run.get("split"):
+        return gate_split(directory, run)
     failures = gates.gate_failures(run, load_rules(run))
     if failures:
         for failure in failures:
@@ -382,9 +351,8 @@ def usage_lines(calls):
             for (role, model), t in totals.items()]
 
 
-def command_report(args):
-    run = read_run(run_dir(args))
-    gates.fetch_base(run)
+def report_lines(run):
+    """Return one run's report, derived from its recorded evidence."""
     profile = run["profile"]
     failures = gates.gate_failures(run, load_rules(run))
     lines = [f"# {run['task']['title'] or run['task']['id']}",
@@ -392,6 +360,8 @@ def command_report(args):
              f"Profile: {profile.get('name', 'not set')}"]
     if profile.get("overridden"):
         lines.append(f"Override from {profile['recommended']}: {profile['reason']}")
+    if run["approval"].get("by") == "auto":
+        lines.append("Approved by: auto (user started an auto run)")
     lines += [f"- {stage}: {state}" for stage, state in gates.stages(run).items()]
     lines += [f"- outstanding: {failure}" for failure in failures]
     review = run["evidence"]["review"]
@@ -403,9 +373,31 @@ def command_report(args):
         lines.append(f"- {finding['id']} {finding['status']}{note}: {finding['detail']}"
                      + (f" | {finding['evidence']}" if finding["evidence"] else ""))
     lines += [f"- unblocked: {item['reason']} (was: {'; '.join(item['cleared'])})" for item in run["unblocks"]]
+    if run["scope"].get("assumptions"):
+        lines.append("Assumptions made without the user:")
+        lines += [f"- {item}" for item in run["scope"]["assumptions"]]
     lines += usage_lines(run["calls"])
     if run["pr"]["url"]:
         lines.append(f"PR: {run['pr']['url']} at {run['pr']['head']}")
+    return lines
+
+
+def split_report_lines(directory, run):
+    """Return the parent's title and result followed by every part's report."""
+    parts = split.load_parts(directory, run)
+    passed = not any(gates.gate_failures(part, load_rules(part)) for part in parts)
+    lines = [f"# {run['task']['title'] or run['task']['id']}",
+             f"Result: {'verified' if passed else 'incomplete, not verified'}", "Profile: split"]
+    for part in parts:
+        lines += ["", *report_lines(part)]
+    return lines
+
+
+def command_report(args):
+    directory = run_dir(args)
+    run = read_run(directory)
+    gates.fetch_base(run)
+    lines = split_report_lines(directory, run) if run.get("split") else report_lines(run)
     print("\n".join(lines))
 
 
@@ -427,12 +419,14 @@ def build_parser():
     init.add_argument("--base-ref")
     init.add_argument("--push-remote", help="default origin")
     init.add_argument("--local", action="store_true", help="never publish; the report says so")
+    init.add_argument("--auto", action="store_true", help="no user input until merge")
     add("scope", command_scope).add_argument("--file", required=True)
     profile = add("profile", command_profile)
     profile.add_argument("--change", action="append", default=[], metavar="PATH:LINES")
     profile.add_argument("--flag", action="append", default=[], choices=policy.CRITICAL_FLAGS)
     profile.add_argument("--override", choices=policy.PROFILES)
     profile.add_argument("--reason", default="")
+    profile.add_argument("--cosmetic", action="store_true", help="docs, typos or formatting; behaviour unchanged")
     add("approve", command_approve).add_argument("--publish", action="append", default=[])
     workspace = add("workspace", command_workspace)
     workspace.add_argument("--path", required=True)
@@ -451,6 +445,7 @@ def build_parser():
     send.add_argument("--challenge", metavar="FINDING")
     send.add_argument("--note", action="append", default=[])
     add("qa", dispatch.command_qa)
+    add("review-plan", dispatch.command_review_plan)
     finding = add("finding", command_finding)
     finding.add_argument("--add")
     finding.add_argument("--gate", default="feedback")
@@ -465,6 +460,11 @@ def build_parser():
     add("block", command_block).add_argument("--reason", required=True)
     add("unblock", command_unblock).add_argument("--reason", required=True)
     add("status", command_status).add_argument("--json", action="store_true")
+    divide = add("split", split.command_split)
+    action = divide.add_mutually_exclusive_group(required=True)
+    action.add_argument("--file")
+    action.add_argument("--undo", action="store_true")
+    divide.add_argument("--reason", default="")
     add("gate", command_gate)
     add("report", command_report)
     return parser
@@ -473,6 +473,8 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
+        if args.command not in SPLIT_PARENT_COMMANDS:
+            split.refuse_parent(args)
         return args.handler(args) or 0
     except (policy.PolicyError, OSError) as error:
         print(f"refused: {error}", file=sys.stderr)

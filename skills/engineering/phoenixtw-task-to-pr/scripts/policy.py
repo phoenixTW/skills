@@ -171,7 +171,7 @@ def critical_path(path, patterns):
     return any(fnmatchcase(lowered, pattern) or fnmatchcase(lowered, "*/" + pattern) for pattern in patterns)
 
 
-def recommend_profile(policy, changes, flags):
+def recommend_profile(policy, changes, flags, cosmetic=False):
     """Recommend a profile from (path, changed lines) pairs and declared risk flags."""
     unknown = sorted(set(flags) - set(CRITICAL_FLAGS))
     if unknown:
@@ -186,7 +186,7 @@ def recommend_profile(policy, changes, flags):
     if signals:
         return "critical", signals
     small = 0 < files <= limits["fast_max_files"] and lines <= limits["fast_max_lines"]
-    return ("fast" if small else "standard"), []
+    return ("fast" if small and cosmetic else "standard"), []
 
 
 def apply_override(recommended, signals, override, reason):

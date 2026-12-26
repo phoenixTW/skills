@@ -19,6 +19,7 @@ jobs:
       - run: python3 scripts/test-policy.py
       - run: python3 scripts/test-task-state.py
       - run: python3 scripts/test-harness.py
+      - run: python3 scripts/test-split.py
       - name: Test Kiwi QA validator
         run: |
           python3 -m venv "$RUNNER_TEMP/qa-venv"

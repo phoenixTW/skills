@@ -166,10 +166,18 @@ def publication(run):
     return state, (local, recorded, remote)
 
 
+def plan_reviewed(run):
+    """An auto critical run needs a passing plan review of the current scope."""
+    if not run.get("auto") or run["profile"].get("name") != "critical":
+        return True
+    evidence = run["evidence"].get("plan", {})
+    return bool(evidence.get("passed")) and evidence["scope_sha256"] == run["scope"].get("sha256")
+
+
 def plan_done(run):
     name = run["profile"].get("name")
     has_blueprint = bool(run["scope"].get("blueprint", {}).get("path"))
-    return approved(run) and bool(name) and (name != "critical" or has_blueprint)
+    return approved(run) and bool(name) and (name != "critical" or has_blueprint) and plan_reviewed(run)
 
 
 def implement_recorded(run):
@@ -211,13 +219,23 @@ def next_stage(states):
 def profile_failures(run, rules):
     profile = run["profile"]
     changes = changed_files(run["repo"]["worktree"], run["repo"]["base_sha"])
-    recommended, signals = policy.recommend_profile(rules, changes, profile["flags"])
+    recommended, signals = policy.recommend_profile(rules, changes, profile["flags"], profile.get("cosmetic", True))
     order = policy.PROFILES.index
     lowered = profile["overridden"] and order(profile["name"]) < order(profile["recommended"])
     if order(recommended) <= order(profile["name"]) or (lowered and recommended != "critical"):
         return []
     detail = ", ".join(signal.replace(":", " ", 1) for signal in signals) or "diff size"
     return [f"profile must rise to {recommended}: {detail}"]
+
+
+def part_failures(run):
+    """Name every changed file that another part of the split owns."""
+    part, worktree = run.get("part"), live_worktree(run)
+    if not part or not worktree:
+        return []
+    owners = part["siblings"]
+    return [f"{path} belongs to {owners[path]}"
+            for path, _ in changed_files(worktree, run["repo"]["base_sha"]) if path in owners]
 
 
 def gate_failures(run, rules):
@@ -229,10 +247,12 @@ def gate_failures(run, rules):
         failures.append("missing: approval of the current scope")
     if not run["profile"].get("name"):
         return failures + ["missing: profile"]
+    if not plan_reviewed(run):
+        failures.append("missing: plan review")
     worktree = live_worktree(run)
     if not worktree:
         return failures + ["missing: isolated worktree"]
-    failures += profile_failures(run, rules)
+    failures += profile_failures(run, rules) + part_failures(run)
     if not implemented(run):
         failures.append("missing: implement")
     if dirty(worktree):

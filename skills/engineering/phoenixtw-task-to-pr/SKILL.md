@@ -12,6 +12,14 @@ You coordinate: plan, run the script, commit, publish and decide. Fresh model wo
 
 `T` means `python3 <this skill's directory>/scripts/task_state.py <command> --task <id> --repo <repository>`. Use the ticket id, `pr-<number>` or a short slug as the id. Every claim that something passed quotes `T` output.
 
+## Invocation
+
+| Form | Run |
+| --- | --- |
+| `<task>` | the steps below, stopping for approval |
+| `auto <task>` | `T init --auto`, then read [auto mode](references/auto.md): it replaces the approval, blueprint and question stops below |
+| `auto critical <task>` | the same, with the whole task critical and unsplit |
+
 ## 0. Resume first
 
 Run `T init --title "<title>"` (add `--local` when the user wants no publication; for an existing PR add `--base-ref <remote>/<base>`, and `--push-remote` when its branch lives on a fork), then `T status`. A resumed run continues at `next`; passed stages stay passed. Read the [execution contract](references/execution-contract.md) when a stage shows `stale` or `failed`, the run is blocked, or a command refuses.
@@ -30,13 +38,13 @@ Read the ticket and its comments, or the PR body, linked requirements and discus
 
 Add `"blueprint": "<path>"` for an accepted blueprint. Reference documents by path.
 
-Run `T scope --file <file>`, then `T profile --change <path>:<expected lines>` for each expected file. Declare every risk that applies with `--flag`: `auth`, `money`, `personal-data`, `secrets`, `data-migration`, `public-api`, `cross-service`, `concurrency`, `infra`.
+Run `T scope --file <file>`, then `T profile --change <path>:<expected lines>` for each expected file. Declare every risk that applies with `--flag`: `auth`, `money`, `personal-data`, `secrets`, `data-migration`, `public-api`, `cross-service`, `concurrency`, `infra`. Add `--cosmetic` only when the whole change is docs, typos or formatting with behaviour unchanged: fast needs it, and every other change starts at standard.
 
 | Profile | Gates |
 | --- | --- |
 | fast | mandatory checks |
 | standard | checks, independent review |
-| critical | accepted blueprint, checks, review, Kiwi certification |
+| critical | blueprint (user-accepted; plan-reviewed in auto), checks, review, Kiwi certification |
 
 The user may raise the profile with `--override <profile> --reason "<their reason>"`, or lower it while no critical signal stands. With a flag or critical path present the run stays critical; offer no lower profile.
 
