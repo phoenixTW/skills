@@ -1,0 +1,19 @@
+scripts/workflow-bench.py
+  s_c4a83704aaac2c::t_8ed7945e9a030c 214-238,307
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6be2b3516843505208b781064d2c7f90b00bf216",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
