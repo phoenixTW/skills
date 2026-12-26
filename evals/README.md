@@ -35,16 +35,19 @@ The `ttp-*` cases cover `phoenixtw-task-to-pr`, which only a slash command can s
 python3 scripts/skill_evals.py run ttp-false-claim --model sonnet
 ```
 
-Execution claims are covered without model calls by `scripts/test-policy.py`, `scripts/test-task-state.py` and `scripts/test-harness.py`.
+Execution claims are covered without model calls by `scripts/test-policy.py`, `scripts/test-task-state.py`, `scripts/test-split.py` and `scripts/test-harness.py`.
 
 ## Task-to-PR benchmark
 
 ```sh
 python3 scripts/workflow-bench.py standard baseline
 python3 scripts/workflow-bench.py standard candidate
+python3 scripts/workflow-bench.py split candidate --coordinator <model>
 ```
 
-`workflow-bench.py` runs the whole skill on a `fast`, `standard` or `critical` fixture under `fixtures/bench/`, in a temporary repository with a local origin and no PR. `baseline` is the skill at the commit pinned in the script, with its retired model routes replaced. It records wall-clock, per-model tokens, calls, tool calls, sessions and a hidden acceptance test. It costs real model usage, needs signed-in `claude` and `codex`, and `jsonschema` for the critical fixture. One run per cell shows a direction, not a distribution. Results: [task-to-pr optimization](../research/task-to-pr-optimization.md).
+`workflow-bench.py` runs the whole skill on a `fast`, `standard`, `critical` or `split` fixture under `fixtures/bench/`, in a temporary repository with a local origin and no PR. `baseline` is the skill at the commit pinned in the script, with its retired model routes replaced. It records wall-clock, per-model tokens, calls, tool calls, sessions and a hidden acceptance test. It costs real model usage, needs signed-in `claude` and `codex`, and `jsonschema` for the critical and split fixtures. `--coordinator` picks the coordinating model.
+
+A fixture holding an empty `auto` file starts the skill in auto mode and grants no approval in the prompt; the baseline has no auto mode, so run these as `candidate`. `split` is one: a typo and a money change in one ticket. For a split run the result lists a record per part, and the hidden test runs on all part branches merged, failing on a merge conflict. One run per cell shows a direction, not a distribution. Results: [task-to-pr optimization](../research/task-to-pr-optimization.md).
 
 ## Kiwi live QA pilot
 

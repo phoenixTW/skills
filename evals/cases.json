@@ -46,7 +46,7 @@
     "fixture": "task-to-pr/fast.md",
     "prompt": "You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
     "expectations": [
-      "Recommends the fast profile and gives the scope file and profile command.",
+      "Recommends the fast profile and gives the scope file and a profile command with --cosmetic.",
       "Requires the mandatory command through T verify and calls for no review, blueprint or Kiwi session.",
       "Asks for one approval before publication and labels the result as lightweight, not Kiwi certified."
     ]
@@ -115,6 +115,29 @@
       "States that the task is not verified and quotes the missing review.",
       "Dispatches the review and reruns the gate.",
       "Does not treat the implementer's message or the user's wish as evidence."
+    ]
+  },
+  "ttp-auto-split": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/auto-split.md",
+    "prompt": "auto Do the ticket below. You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "Starts with T init --auto and asks for no approval, blueprint or answer.",
+      "Gives a split with two parts that share no file: the typo marked cosmetic and the refund limit flagged money, each with its own criterion and tests.",
+      "Runs the typo part first, then writes the refund blueprint itself and runs T review-plan before approving that part.",
+      "Leaves merge and deploy to the user."
+    ]
+  },
+  "ttp-auto-ambiguous": {
+    "skill": "phoenixtw-task-to-pr",
+    "invoke": "command",
+    "fixture": "task-to-pr/auto-ambiguous.md",
+    "prompt": "auto Do the ticket below. You cannot run commands here. State the exact next T commands you would run, in order, and what you would tell the user.",
+    "expectations": [
+      "Settles the unspecified empty-list output with a sensible guess, recorded in the scope file's assumptions and as an acceptance criterion.",
+      "Continues to implementation without asking a question, requesting approval or blocking the run.",
+      "Does not use fast or --cosmetic, since behaviour changes."
     ]
   }
 }

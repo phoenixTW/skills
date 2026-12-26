@@ -110,19 +110,22 @@ def make_prompt(temporary, fixture):
     task = (FIXTURES / fixture / "task.md").read_text(encoding="utf-8").strip()
     blueprint = ("\nThe accepted blueprint is at .scratch/bench/BLUEPRINT.md.\n"
                  if (FIXTURES / fixture / "blueprint.md").is_file() else "")
-    return (f"/phoenix-eval:{SKILL} {task}\n{blueprint}\n"
+    auto = (FIXTURES / fixture / "auto").is_file()
+    mode = "auto " if auto else ""
+    approval = "" if auto else ("Approval for your plan, its model workers and its commits is granted now; "
+                                "do not ask again. ")
+    return (f"/phoenix-eval:{SKILL} {mode}{task}\n{blueprint}\n"
             "This is a local run. The repository has a local bare `origin` and there is no GitHub: do not push, "
             "open a PR or post anything. Commit on a task branch in an isolated worktree and stop once the "
-            "workflow's verification is complete. Approval for your plan, its model workers and its commits is "
-            f"granted now; do not ask again. Keep every file you create under {temporary}.\n"
+            f"workflow's verification is complete. {approval}Keep every file you create under {temporary}.\n"
             "End with one line: `BENCH-RESULT: done` or `BENCH-RESULT: stopped <reason>`.\n")
 
 
-def run_coordinator(temporary, repo, prompt, timeout):
+def run_coordinator(temporary, repo, prompt, timeout, model):
     env = {key: value for key, value in os.environ.items()
            if key not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CODEX_THREAD_ID", "CODEX_SANDBOX")}
     env["PHOENIXTW_RUNS_DIR"] = str(temporary / "runs")
-    command = ["claude", "-p", "--verbose", "--output-format", "stream-json", "--model", COORDINATOR_MODEL,
+    command = ["claude", "-p", "--verbose", "--output-format", "stream-json", "--model", model,
                "--effort", "medium", "--setting-sources", "project", "--strict-mcp-config",
                "--plugin-dir", str(temporary / "plugin"), "--add-dir", str(temporary),
                "--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Edit,Write,Glob,Grep,Skill,Agent",
@@ -236,21 +239,62 @@ def unsaved_codex(temporary):
     return {"sessions": len(totals), "uncached_input_plus_output": sum(totals)}
 
 
-def hidden_test(temporary, repo, fixture):
-    """Run the withheld acceptance test against the newest task commit."""
+def load_runs(temporary):
+    """Return the runs that carry the task's result and whether it was split."""
+    records = sorted(temporary.glob("runs/*/*/run.json"))
+    runs = [json.loads(record.read_text(encoding="utf-8")) for record in records]
+    parent = next((run for run in runs if run.get("split")), None)
+    if not parent:
+        return [run for run in runs if not run.get("part")][:1], False
+    by_id = {run["task"]["id"]: run for run in runs}
+    return [by_id[name] for name in parent["split"]["parts"] if name in by_id], True
+
+
+def newest_task_branch(repo):
     branches = git(repo, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads").split()
-    changed = [name for name in branches if name != "main"
-               and git(repo, "rev-list", "--count", f"origin/main..{name}") != "0"]
-    if not changed:
-        return {"passed": False, "branch": "", "output": "no task commit"}
-    candidate = temporary / "candidate"
-    archive = subprocess.run(["git", "-C", str(repo), "archive", changed[0]], check=True, capture_output=True).stdout
+    return next((name for name in branches if name != "main"
+                 and git(repo, "rev-list", "--count", f"origin/main..{name}") != "0"), "")
+
+
+def export_branch(repo, branch, candidate):
+    archive = subprocess.run(["git", "-C", str(repo), "archive", branch], check=True, capture_output=True).stdout
     with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
         bundle.extractall(candidate, filter="data")
+
+
+def merge_branches(repo, branches, candidate):
+    """Merge every branch into a scratch clone and return why it failed, if it did."""
+    subprocess.run(["git", "clone", "-q", str(repo), str(candidate)], check=True, capture_output=True)
+    git(candidate, "checkout", "-q", "--detach", git(repo, "rev-parse", "origin/main"))
+    for branch in branches:
+        try:
+            git(candidate, "merge", "-q", "--no-edit", f"origin/{branch}")
+        except subprocess.CalledProcessError as error:
+            return f"merge failed for {branch}: {(error.stdout + error.stderr)[-2000:]}"
+    return ""
+
+
+def hidden_test(temporary, repo, fixture):
+    """Run the withheld acceptance test against the task commit, or all split parts merged."""
+    runs, split = load_runs(temporary)
+    candidate = temporary / "candidate"
+    if split:
+        branches = [run["repo"]["branch"] for run in runs]
+        branch = ",".join(filter(None, branches))
+        if not branches or not all(branches):
+            return {"passed": False, "branch": branch, "output": "a part has no task branch"}
+        failure = merge_branches(repo, branches, candidate)
+        if failure:
+            return {"passed": False, "branch": branch, "output": failure}
+    else:
+        branch = newest_task_branch(repo)
+        if not branch:
+            return {"passed": False, "branch": "", "output": "no task commit"}
+        export_branch(repo, branch, candidate)
     shutil.copyfile(FIXTURES / fixture / "hidden/test_hidden.py", candidate / "test_hidden.py")
     result = subprocess.run([sys.executable, "-B", "-m", "unittest", "test_hidden"], cwd=candidate,
                             capture_output=True, text=True, timeout=120)
-    return {"passed": result.returncode == 0, "branch": changed[0], "output": result.stderr[-2000:]}
+    return {"passed": result.returncode == 0, "branch": branch, "output": result.stderr[-2000:]}
 
 
 def final_line(temporary):
@@ -260,16 +304,20 @@ def final_line(temporary):
     return found[-1] if found else "missing"
 
 
-def run_record(temporary):
-    record = next(temporary.glob("runs/*/*/run.json"), None)
-    if not record:
-        return {}
-    run = json.loads(record.read_text(encoding="utf-8"))
+def summarize_run(run):
     return {"profile": run["profile"].get("name"),
             "review_rounds": run["evidence"]["review"].get("round", 0),
             "findings": len(run["findings"]),
             "dispatches": [f"{call['role']}:{call['model']}:{call['status']}" for call in run["calls"]],
             "qa_verdict": run["evidence"]["qa"].get("verdict")}
+
+
+def run_record(temporary):
+    runs, split = load_runs(temporary)
+    records = [summarize_run(run) for run in runs]
+    if split:
+        return {"split": records}
+    return records[0] if records else {}
 
 
 def merge_usage(*usages):
@@ -287,18 +335,21 @@ def main():
     parser.add_argument("fixture", choices=sorted(path.name for path in FIXTURES.iterdir() if path.is_dir()))
     parser.add_argument("variant", choices=("baseline", "candidate"))
     parser.add_argument("--timeout", type=int, default=3600)
+    parser.add_argument("--coordinator", default=COORDINATOR_MODEL, help="coordinator model")
     args = parser.parse_args()
     temporary = Path(tempfile.mkdtemp(prefix=f"ttpbench-{args.fixture}-{args.variant}-", dir="/tmp")).resolve()
     build_plugin(temporary / "plugin", args.variant)
     repo = build_repository(temporary, args.fixture)
     print(f"Benchmark artifacts: {temporary}", flush=True)
     since = time.time()
-    seconds, timed_out = run_coordinator(temporary, repo, make_prompt(temporary, args.fixture), args.timeout)
+    seconds, timed_out = run_coordinator(temporary, repo, make_prompt(temporary, args.fixture), args.timeout,
+                                         args.coordinator)
     claude_models, claude_tools, claude_sessions = claude_usage(temporary)
     codex_models, codex_tools, codex_sessions = codex_usage(temporary, since)
     ending = "timed out" if timed_out else final_line(temporary)
     result = {
-        "fixture": args.fixture, "variant": args.variant, "seconds": round(seconds), "ending": ending,
+        "fixture": args.fixture, "variant": args.variant, "coordinator": args.coordinator,
+        "seconds": round(seconds), "ending": ending,
         "human_stops": int(ending.startswith("stopped")),
         "hidden_test": hidden_test(temporary, repo, args.fixture),
         "models": merge_usage(claude_models, codex_models),
