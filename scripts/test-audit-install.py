@@ -164,6 +164,7 @@ class AuditInstallTest(unittest.TestCase):
         })
         for reference in ("dispatch.md", "github-loop.md"):
             self.assertTrue((skills / "phoenixtw-task-to-pr/references" / reference).is_file())
+        self.assertTrue((skills / "critique/references/assessment.md").is_file())
         self.assertTrue((skills / "qa/assets/qa-report.schema.json").is_file())
         self.assertTrue((skills / "qa/assets/qa-review.schema.json").is_file())
         self.assertTrue((home / ".claude/agents/phoenix-qa-general.md").is_file())
