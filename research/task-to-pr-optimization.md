@@ -33,6 +33,8 @@ The skill at `ee1ae4b` had one path for every task:
 
 ## Measured
 
+These runs reviewed with Codex `gpt-6.2-sol` (`standard`) and `gpt-6.3-astra` (`critical`) under a cap of 10 review rounds. Afterwards both review routes moved to `gpt-6.1-terra` and the cap to 2. No benchmark has run on the new settings.
+
 | | fast before | fast after | standard before | standard after | critical before | critical after |
 | --- | --- | --- | --- | --- | --- | --- |
 | Wall-clock | 310 s | 43 s | 408 s | 90 s | 373 s | 989 s |
@@ -67,9 +69,9 @@ The old skill started workers with session saving turned off (`claude -p --no-se
 ## Review rounds and the loop limit
 
 - The benchmarks needed **at most one review round**, before and after. Every review came back clean, so they say nothing about how the loop behaves when a review finds defects.
-- The cap is **still 10** non-clean review rounds in a row (`max_review_rounds` in `routing.json`). A clean review resets the count.
-- A finding reopened 4 times blocks the run earlier.
-- On `standard`, fixes for the first 2 non-clean rounds use Sonnet and later ones use Opus. `critical` fixes use Opus from the start.
+- The cap is now **2** non-clean review rounds in a row (`max_review_rounds` in `routing.json`): review, one round of fixes, review. If the second review still has findings, the run blocks and asks the user. A clean review resets the count.
+- `standard` review fixes therefore stay on Sonnet. A user config that raises the cap to 4 or more brings Opus in after the second non-clean round. `critical` fixes use Opus from the start.
+- Both review routes use Codex `gpt-6.1-terra`: medium effort for `standard`, high for `critical` and for challenges to rejected findings. One live call with the review command and output schema succeeded.
 - `fast` runs no review.
 
 ## Where the critical run spent its time
@@ -101,7 +103,6 @@ Within Kiwi, the first summarizer round returned `BLOCKED` because the required 
 ## Remaining work
 
 1. Reduce the cost of `critical` certification. Candidates, none yet tested: route `qa` to Sonnet, and name the required review roles in the QA brief so no extra round is needed.
-2. Benchmark a fixture with a seeded defect to measure review rounds and escalation.
-3. Decide whether `max_review_rounds` should be lower than 10.
-4. Make the benchmark collect Claude workers that save no session.
-5. Run the GitHub PR path end to end.
+2. Benchmark a fixture with a seeded defect on the current routes to measure review rounds.
+3. Make the benchmark collect Claude workers that save no session.
+4. Run the GitHub PR path end to end.

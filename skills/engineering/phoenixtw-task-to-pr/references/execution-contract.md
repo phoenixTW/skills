@@ -27,7 +27,7 @@ The gate also recomputes the profile from the real diff, and requires the local 
 
 ## Retry limits
 
-Shipped limits are `retries` in [routing.json](routing.json). Every implementer dispatch while checks or Kiwi stand failed counts: two attempts on the routine implementer, two on the complex one, then blocked. Critical starts on complex and refuses the mechanical route. For review, fixes move to the complex implementer after two non-clean rounds, and the run blocks at 10 rounds or when one finding is reopened 4 times. Only a passing gate or `T unblock` resets a counter.
+Shipped limits are `retries` in [routing.json](routing.json). Every implementer dispatch while checks or Kiwi stand failed counts: two attempts on the routine implementer, two on the complex one, then blocked. Critical starts on complex and refuses the mechanical route. Review allows one round of fixes: a second non-clean round in a row blocks the run, as does a finding reopened 4 times. With `max_review_rounds` raised to 4 or more, fixes after the second non-clean round use the complex implementer. Only a passing gate or `T unblock` resets a counter.
 
 A rejected P0 or P1 blocks the gate until a challenge review agrees, whatever later reviews say.
 

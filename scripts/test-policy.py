@@ -147,8 +147,8 @@ class RouteTest(PolicyCase):
             "plan": ("claude", "claude-opus-5-6", "high"),
             "implement_routine": ("claude", "claude-sonnet-5-6", "medium"),
             "implement_complex": ("claude", "claude-opus-5-6", "high"),
-            "review": ("codex", "gpt-6.2-sol", "medium"),
-            "review_critical": ("codex", "gpt-6.3-astra", "high"),
+            "review": ("codex", "gpt-6.1-terra", "medium"),
+            "review_critical": ("codex", "gpt-6.1-terra", "high"),
             "qa": ("claude", "claude-opus-5-6", "high"),
             "mechanical": ("claude", "claude-haiku-5-5", "medium"),
         })
@@ -162,7 +162,7 @@ class RouteTest(PolicyCase):
         route = policy.resolve_route(rules, "review", "read", {"schema_path": "/tmp/{model}.json"})
 
         self.assertEqual(route.argv, [
-            "codex", "exec", "--model", "gpt-6.2-sol", "--effort", "medium", "--sandbox", "read-only",
+            "codex", "exec", "--model", "gpt-6.1-terra", "--effort", "medium", "--sandbox", "read-only",
             "--output-schema", "/tmp/{model}.json", "--json", "-",
         ])
 
@@ -198,8 +198,15 @@ class EscalationTest(PolicyCase):
             "critical": ["implement_complex", "implement_complex", None, None, None],
         })
 
-    def test_review_rounds_move_to_top_tier_and_stop(self):
+    def test_second_non_clean_review_round_stops_fixes(self):
         rules = self.load()
+
+        roles = [policy.implementer_role(rules, "standard", "review", rounds) for rounds in (1, 2)]
+
+        self.assertEqual(roles, ["implement_routine", None])
+
+    def test_raised_review_cap_moves_fixes_to_the_top_tier(self):
+        rules = self.load(retries={"max_review_rounds": 10})
 
         roles = [policy.implementer_role(rules, "standard", "review", rounds) for rounds in (1, 2, 3, 9, 10)]
 

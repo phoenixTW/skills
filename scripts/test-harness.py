@@ -60,7 +60,7 @@ class ProfileFlowTest(Flow):
         output = box.ok("gate")
 
         self.assertIn("not Kiwi certified", output)
-        self.assertEqual(models(box), ["claude-sonnet-5-6", "gpt-6.2-sol"])
+        self.assertEqual(models(box), ["claude-sonnet-5-6", "gpt-6.1-terra"])
         self.assertIn("value is 2", box.calls()[1]["prompt"])
 
     def test_critical_change_needs_kiwi_on_the_exact_head(self):
@@ -75,7 +75,7 @@ class ProfileFlowTest(Flow):
         amended = box.status()["stages"]
 
         self.assertIn("gate passed: Kiwi CERTIFIED", output)
-        self.assertEqual(models(box), ["claude-opus-5-6", "gpt-6.3-astra", "claude-opus-5-6"])
+        self.assertEqual(models(box), ["claude-opus-5-6", "gpt-6.1-terra", "claude-opus-5-6"])
         self.assertEqual((amended["checks"], amended["qa"]), ("done", "stale"))
 
     def test_critical_without_blueprint_stops_before_implementation(self):
@@ -154,7 +154,21 @@ class ReviewTest(Flow):
         finding = self.box.record()["findings"][0]
         self.assertEqual((finding["status"], finding["reopened"], len(self.box.record()["findings"])), ("open", 1, 1))
 
+    def test_second_non_clean_round_blocks_the_next_fix(self):
+        self.review(verdict="findings", findings=[FINDING])
+        self.box.fake(claude={"write": {"app.py": "value = 3\n"}})
+        self.box.ok("dispatch", "--role", "implement", "--fixes", "review")
+        self.box.ok("finding", "--finding", "F1", "--status", "fixed", "--evidence", "changed app.py")
+        self.box.commit({})
+        self.review(verdict="findings", findings=[FINDING])
+
+        output = self.box.refused("dispatch", "--role", "implement", "--fixes", "review")
+
+        self.assertIn("review repair ladder spent", output)
+
     def test_later_rounds_move_fixes_to_the_top_tier_and_reuse_finding_ids(self):
+        self.box.config.write_text(json.dumps({"retries": {"max_review_rounds": 10}}))
+
         for value in (3, 4, 5):
             self.review(verdict="findings", findings=[FINDING])
             self.box.fake(claude={"write": {"app.py": f"value = {value}\n"}})
@@ -168,6 +182,7 @@ class ReviewTest(Flow):
         self.assertEqual(len(self.box.record()["findings"]), 1)
 
     def test_fourth_reopening_blocks_the_run(self):
+        self.box.config.write_text(json.dumps({"retries": {"max_review_rounds": 10}}))
         for _ in range(4):
             self.review(verdict="findings", findings=[FINDING])
             self.box.ok("finding", "--finding", "F1", "--status", "fixed", "--evidence", "claimed")
@@ -186,7 +201,7 @@ class ReviewTest(Flow):
 
         call = self.box.record()["calls"][-1]
         self.assertIn("codex", output)
-        self.assertIn("gpt-6.2-sol", output)
+        self.assertIn("gpt-6.1-terra", output)
         self.assertEqual((call["status"], len(self.box.calls())), ("unavailable", before))
 
     def test_timeout_kills_the_worker_and_only_that_stage_reruns(self):

@@ -132,12 +132,12 @@
     },
     "review": {
       "harness": "codex",
-      "model": "gpt-6.2-sol",
+      "model": "gpt-6.1-terra",
       "effort": "medium"
     },
     "review_critical": {
       "harness": "codex",
-      "model": "gpt-6.3-astra",
+      "model": "gpt-6.1-terra",
       "effort": "high"
     },
     "qa": {
@@ -157,7 +157,7 @@
   "retries": {
     "attempts_per_tier": 2,
     "review_rounds_before_top_tier": 2,
-    "max_review_rounds": 10,
+    "max_review_rounds": 2,
     "max_finding_reopens": 4
   },
   "timeouts": {
