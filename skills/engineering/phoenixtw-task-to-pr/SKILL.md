@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Task to PR
 
-One run takes one task in one repository to a PR left open for the user to merge. Adapted from [ponytail-task-to-pr](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-task-to-pr/SKILL.md).
+One run takes one task in one repository to a PR left open for the user to merge; a split auto run leaves one PR per part. Adapted from [ponytail-task-to-pr](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-task-to-pr/SKILL.md).
 
 You coordinate: plan, run the script, commit, publish and decide. Fresh model workers write code, review and certify.
 
@@ -18,7 +18,7 @@ You coordinate: plan, run the script, commit, publish and decide. Fresh model wo
 | --- | --- |
 | `<task>` | the steps below, stopping for approval |
 | `auto <task>` | `T init --auto`, then read [auto mode](references/auto.md): it replaces the approval, blueprint and question stops below |
-| `auto critical <task>` | the same, with the whole task critical and unsplit |
+| `auto critical <task>` | the same, at critical |
 
 ## 0. Resume first
 

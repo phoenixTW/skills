@@ -286,7 +286,6 @@ class ProfileTest(unittest.TestCase):
 
         self.assertEqual(box.record()["profile"]["name"], "standard")
 
-
     def test_small_logic_change_is_standard_and_cosmetic_allows_fast(self):
         box = Sandbox(self)
         box.plan("--change", "app.py:4")
@@ -314,6 +313,55 @@ class ProfileTest(unittest.TestCase):
         box.plan("--change", "app.py:4", "--override", "critical")
 
         self.assertEqual((box.record()["profile"]["name"], box.record()["profile"]["chosen"]), ("critical", True))
+
+    def test_chosen_profile_holds_as_a_floor_when_profile_is_rerun(self):
+        box = Sandbox(self)
+        box.plan("--change", "app.py:4", "--override", "critical", "--reason", "user asked")
+        chosen = box.record()["profile"]
+
+        box.ok("profile")
+        box.ok("profile", "--change", "app.py:4")
+
+        self.assertEqual(box.record()["profile"], chosen)
+
+    def test_higher_recommendation_and_new_override_replace_a_chosen_profile(self):
+        box = Sandbox(self)
+        box.plan("--change", "app.py:4", "--override", "standard")
+
+        box.ok("profile", "--flag", "money")
+        raised = box.record()["profile"]
+        box.ok("profile", "--change", "app.py:4", "--override", "critical")
+        replaced = box.record()["profile"]
+
+        self.assertEqual([(item["name"], item["chosen"]) for item in (raised, replaced)],
+                         [("critical", True), ("critical", True)])
+
+    def test_lowered_override_returns_to_the_recommendation_and_stays_chosen(self):
+        box = Sandbox(self)
+        box.plan("--change", "app.py:200", "--override", "fast", "--reason", "user asked")
+
+        box.ok("profile")
+
+        profile = box.record()["profile"]
+        self.assertEqual({key: profile[key] for key in ("name", "overridden", "reason", "chosen")},
+                         {"name": "standard", "overridden": False, "reason": "", "chosen": True})
+
+    def test_change_path_outside_the_repository_is_refused(self):
+        box = Sandbox(self)
+        box.plan("--change", "./app.py:4")
+        paths = ("", ".", "/etc/passwd", "../app.py", "src/../../app.py")
+
+        outputs = [box.refused("profile", "--change", f"{path}:1") for path in paths]
+
+        self.assertEqual(outputs, [f"refused: not a file path inside the repository: {path!r}\n" for path in paths])
+        self.assertEqual(box.record()["profile"]["estimate"], [["app.py", 4]])
+
+    def test_new_run_counts_every_failure_from_zero(self):
+        box = Sandbox(self)
+
+        box.ok("init")
+
+        self.assertEqual(box.record()["failures"], {"checks": 0, "review": 0, "qa": 0, "plan": 0})
 
     def test_fast_record_without_cosmetic_does_not_have_to_rise(self):
         box = Sandbox(self)

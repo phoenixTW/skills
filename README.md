@@ -202,7 +202,7 @@ Use `/phoenix-skills:phoenixtw-task-to-pr <task or PR URL>` in Claude Code. The 
 | Standard | checks and an independent review |
 | Critical | your accepted blueprint (in auto, a written and reviewed one), checks, review and Kiwi QA certification |
 
-`/phoenix-skills:phoenixtw-task-to-pr auto <task>` runs without approval stops and leaves merge and deploy to you; the workflow writes any critical blueprint itself and has it reviewed. A task with independent parts in different profiles is split into one PR per part. It stops to ask only for missing access, an unsettled meaning in critical work, unrequested data destruction or spent retries ([auto mode](skills/engineering/phoenixtw-task-to-pr/references/auto.md)).
+`/phoenix-skills:phoenixtw-task-to-pr auto <task>` runs without approval stops and leaves merge and deploy to you; the workflow writes any critical blueprint itself and has it reviewed. A task with independent parts in different profiles is split into one PR per part. It stops to ask only for missing access, an unsettled meaning in critical work, unrequested data destruction, spent retries or a run the script cannot move forward ([auto mode](skills/engineering/phoenixtw-task-to-pr/references/auto.md)).
 
 Progress is kept in a run record outside the repository, so a run resumes by task id without repeating stages whose evidence still holds. Install the companion skills and QA agents for both providers:
 

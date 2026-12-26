@@ -11,7 +11,7 @@ import gates
 import harness
 import policy
 import split
-from planning import build_profile, new_run, parse_scope, write_scope_files
+from planning import build_profile, new_run, parse_scope, repo_path, write_scope_files
 from store import (add_finding, common_dir, find_finding, load_rules, locked_run, make_brief, next_number, read_run,
                    reopen, require_approval, require_worktree, run_dir, write_run)
 
@@ -66,6 +66,7 @@ def command_scope(args):
         raise policy.PolicyError(f"cannot read scope file {args.file}: {error}") from error
     with locked_run(directory) as run:
         scope = parse_scope(data, run["repo"]["path"])
+        split.check_kept(run, scope)
         changed = scope["sha256"] != run["scope"].get("sha256")
         run["scope"] = scope
         if changed:
@@ -78,7 +79,7 @@ def parse_change(value):
     path, separator, lines = value.rpartition(":")
     if not separator or not lines.isdigit():
         raise policy.PolicyError(f"--change takes path:lines, got {value}")
-    return path, int(lines)
+    return repo_path(path), int(lines)
 
 
 def command_profile(args):
@@ -93,7 +94,7 @@ def command_profile(args):
         flags = sorted(set(previous.get("flags", [])) | set(args.flag))
         adopted = run["evidence"]["implement"].get("adopted", False)
         run["profile"] = profile = build_profile(rules, estimate, flags, cosmetic, args.override, args.reason,
-                                                 actual, adopted)
+                                                 actual, adopted, previous)
         has_blueprint = bool(run["scope"].get("blueprint", {}).get("path"))
         auto = run.get("auto")
     print(f"profile: {profile['name']} (recommended {profile['recommended']}; "
@@ -306,13 +307,12 @@ def verdict_label(run):
 
 
 def gate_split(directory, run):
-    parts = split.load_parts(directory, run)
-    failures = [f"{part['task']['id']}: {failure}" for part in parts
-                for failure in gates.gate_failures(part, load_rules(part))]
+    judged = split.judge_parts(directory, run)
+    failures = [f"{part['task']['id']}: {failure}" for part, found in judged for failure in found]
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
-    for part in parts:
+    for part, _ in judged:
         print(f"{part['task']['id']}: gate passed: {verdict_label(part)}")
     return 0
 
@@ -351,10 +351,9 @@ def usage_lines(calls):
             for (role, model), t in totals.items()]
 
 
-def report_lines(run):
-    """Return one run's report, derived from its recorded evidence."""
+def report_lines(run, failures):
+    """Return one run's report, derived from its evidence and gate failures."""
     profile = run["profile"]
-    failures = gates.gate_failures(run, load_rules(run))
     lines = [f"# {run['task']['title'] or run['task']['id']}",
              f"Result: {verdict_label(run) if not failures else 'incomplete, not verified'}",
              f"Profile: {profile.get('name', 'not set')}"]
@@ -384,12 +383,13 @@ def report_lines(run):
 
 def split_report_lines(directory, run):
     """Return the parent's title and result followed by every part's report."""
-    parts = split.load_parts(directory, run)
-    passed = not any(gates.gate_failures(part, load_rules(part)) for part in parts)
-    lines = [f"# {run['task']['title'] or run['task']['id']}",
-             f"Result: {'verified' if passed else 'incomplete, not verified'}", "Profile: split"]
-    for part in parts:
-        lines += ["", *report_lines(part)]
+    judged = split.judge_parts(directory, run)
+    result = "every part passed its profile's gates" + (" (local, unpublished)" if run["repo"]["local"] else "")
+    if any(failures for _, failures in judged):
+        result = "incomplete, not verified"
+    lines = [f"# {run['task']['title'] or run['task']['id']}", f"Result: {result}", "Profile: split"]
+    for part, failures in judged:
+        lines += ["", *report_lines(part, failures)]
     return lines
 
 
@@ -397,7 +397,10 @@ def command_report(args):
     directory = run_dir(args)
     run = read_run(directory)
     gates.fetch_base(run)
-    lines = split_report_lines(directory, run) if run.get("split") else report_lines(run)
+    if run.get("split"):
+        lines = split_report_lines(directory, run)
+    else:
+        lines = report_lines(run, gates.gate_failures(run, load_rules(run)))
     print("\n".join(lines))
 
 

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import posixpath
 from pathlib import Path
 
 import gates
@@ -20,16 +21,32 @@ def new_run(task, repo, auto=False):
         "profile": {},
         "repo": repo,
         "evidence": {"implement": {}, "checks": {}, "review": {}, "qa": {}},
-        "failures": {"checks": 0, "review": 0, "qa": 0},
+        "failures": {"checks": 0, "review": 0, "qa": 0, "plan": 0},
         "findings": [], "blockers": [], "unblocks": [], "calls": [],
         "pr": {"number": None, "url": "", "head": ""},
         "progress": {"current": "plan", "completed": []},
     }
 
 
+def is_text(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def is_texts(value):
+    return isinstance(value, list) and all(map(is_text, value))
+
+
+def repo_path(value):
+    """Return a repository-relative posix path, so one file has one spelling."""
+    path = posixpath.normpath(value) if value else ""
+    if path in ("", ".", "..") or path.startswith(("/", "../")):
+        raise policy.PolicyError(f"not a file path inside the repository: {value!r}")
+    return path
+
+
 def text_list(data, key):
     value = data.get(key, [])
-    if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+    if not is_texts(value):
         raise policy.PolicyError(f"scope {key} must be a list of non-empty strings")
     return value
 
@@ -82,15 +99,25 @@ def write_scope_files(directory, scope):
         + (f"\n## Constraints\n\n{constraints}" if constraints else ""), encoding="utf-8")
 
 
-def build_profile(rules, estimate, flags, cosmetic, override=None, reason="", actual=(), adopted=False):
-    """Recommend from the actual diff, else the estimate, and apply any override."""
+def holds(previous, recommended):
+    """Say whether an earlier user-chosen profile stands above the recommendation."""
+    order = policy.PROFILES.index
+    return bool(previous.get("chosen")) and not previous["overridden"] and order(previous["name"]) > order(recommended)
+
+
+def build_profile(rules, estimate, flags, cosmetic, override=None, reason="", actual=(), adopted=False,
+                  previous=None):
+    """Recommend from the actual diff, else the estimate; apply an override or a chosen floor."""
     recommended, signals = policy.recommend_profile(rules, actual or estimate, flags, cosmetic)
     if adopted and recommended == "fast":
         recommended = "standard"
     name = policy.apply_override(recommended, signals, override, reason)
+    previous = previous or {}
+    if not override and holds(previous, recommended):
+        name, reason = previous["name"], previous["reason"]
     if adopted and name == "fast":
         raise policy.PolicyError("adopted commits need at least the standard profile")
     lowered = policy.PROFILES.index(name) < policy.PROFILES.index(recommended)
     return {"name": name, "recommended": recommended, "signals": signals, "overridden": lowered,
             "reason": reason if name != recommended else "", "flags": flags, "estimate": estimate,
-            "cosmetic": cosmetic, "chosen": bool(override)}
+            "cosmetic": cosmetic, "chosen": bool(override) or previous.get("chosen", False)}

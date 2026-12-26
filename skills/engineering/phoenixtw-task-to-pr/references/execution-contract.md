@@ -12,7 +12,9 @@ A run's base and local setting are fixed at `init`; different ones need a new ta
 
 ## Evidence and invalidation
 
-Checks, review and Kiwi evidence bind to the committed tree, the scope hash and the base SHA, and count only on a clean worktree. Plan review evidence (`T review-plan`) binds to the scope hash alone. A review with no P0 or P1 passes. `assumptions` sit outside the hash, so adding one keeps approval and evidence.
+Checks, review and Kiwi evidence bind to the committed tree, the scope hash and the base SHA, and count only on a clean worktree. Plan review evidence (`T review-plan`) binds to the scope hash alone; a plan review with no P0 or P1 passes. `assumptions` sit outside the hash, so adding one keeps approval and evidence.
+
+A profile chosen with `--override` holds as a floor when `T profile` is rerun: a higher recommendation or a new `--override` replaces it.
 
 | Change | Effect |
 | --- | --- |
@@ -29,7 +31,9 @@ The gate also recomputes the profile from the real diff, and requires the local 
 
 `T split` turns an auto run into a parent and one run per part, id `<parent>-<part>`, each with its own scope, profile, evidence, worktree, branch and PR. A part's constraints name the files other parts own, and its gate refuses a change to one: `<path> belongs to <part>`.
 
-The parent records the parts, lightest first. On it only `init`, `status`, `gate`, `report` and `split` work; its gate and report cover every part. `T split --undo --reason` returns the parent to one task at its own lane and blocks each part as superseded, until any part has a PR recorded.
+The parent records the parts, lightest first. On it only `init`, `status`, `gate`, `report` and `split` work; its gate and report cover every part. `T split --undo --reason` returns the parent to one task at its own profile and blocks each part as superseded, until any part has a PR recorded.
+
+`T scope` on a part keeps its assigned criteria and check commands, and accepts additions.
 
 ## Retry limits
 

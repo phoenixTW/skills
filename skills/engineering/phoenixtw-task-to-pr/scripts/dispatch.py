@@ -13,7 +13,7 @@ import gates
 import harness
 import policy
 from store import (add_finding, find_finding, load_rules, locked_run, make_brief, next_number, read_run, reopen,
-                   require_approval, require_worktree, run_dir)
+                   require_approval, require_unblocked, require_worktree, run_dir)
 
 
 SCHEMA = brief.SKILL_DIR / "references/review.schema.json"
@@ -78,8 +78,7 @@ def choose_role(run, rules, args):
 def preconditions(run, args):
     require_approval(run)
     worktree = require_worktree(run)
-    if run["blockers"]:
-        raise policy.PolicyError(f"run is blocked: {'; '.join(run['blockers'])}; unblock on the user's say")
+    require_unblocked(run)
     if run["profile"].get("name") == "critical" and not run["scope"]["blueprint"]["path"]:
         raise policy.PolicyError("critical needs an accepted blueprint: ask the user to run /blueprint")
     if not gates.plan_reviewed(run):
@@ -346,8 +345,7 @@ def plan_preconditions(run):
         raise policy.PolicyError("record the current scope first")
     if not run["scope"]["blueprint"]["path"]:
         raise policy.PolicyError("review-plan needs a blueprint in the current scope")
-    if run["blockers"]:
-        raise policy.PolicyError(f"run is blocked: {'; '.join(run['blockers'])}; unblock on the user's say")
+    require_unblocked(run)
 
 
 def send_plan(directory, run, rules):

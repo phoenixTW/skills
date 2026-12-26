@@ -99,6 +99,11 @@ def require_approval(run):
         raise policy.PolicyError("no approval for the current scope; present the plan and run approve")
 
 
+def require_unblocked(run):
+    if run["blockers"]:
+        raise policy.PolicyError(f"run is blocked: {'; '.join(run['blockers'])}; unblock on the user's say")
+
+
 def load_rules(run):
     return policy.load_policy(run["repo"]["path"], run["repo"]["base_sha"])
 

@@ -11,14 +11,6 @@ import policy
 from store import TASK_ID, load_rules, locked_run, read_run, run_dir, write_run
 
 
-def is_text(value):
-    return isinstance(value, str) and bool(value.strip())
-
-
-def is_texts(value):
-    return isinstance(value, list) and all(map(is_text, value))
-
-
 def check_part(part):
     if not isinstance(part, dict):
         raise policy.PolicyError("each part must be a JSON object")
@@ -26,19 +18,19 @@ def check_part(part):
     if not isinstance(name, str) or not TASK_ID.fullmatch(name):
         raise policy.PolicyError(f"part id may use letters, digits, dot, dash and underscore: {name!r}")
     for key in ("title", "requirements"):
-        if not is_text(part.get(key)):
+        if not planning.is_text(part.get(key)):
             raise policy.PolicyError(f"part {name} needs non-empty {key} text")
     for key in ("acceptance", "files"):
-        if not part.get(key) or not is_texts(part[key]):
+        if not part.get(key) or not planning.is_texts(part[key]):
             raise policy.PolicyError(f"part {name} needs a non-empty list of strings for {key}")
-    if not is_texts(part.get("flags", [])):
+    if not planning.is_texts(part.get("flags", [])):
         raise policy.PolicyError(f"part {name} flags must be a list of non-empty strings")
     if not isinstance(part.get("cosmetic", False), bool):
         raise policy.PolicyError(f"part {name} cosmetic must be true or false")
 
 
 def read_parts(path):
-    """Read the split file and refuse any part that is not well formed."""
+    """Read the split file, refusing malformed parts and normalising their paths."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -52,7 +44,7 @@ def read_parts(path):
                 if part["id"].casefold() in {other["id"].casefold() for other in parts[:index]}]
     if repeated:
         raise policy.PolicyError(f"part ids must be unique: {', '.join(repeated)}")
-    return parts
+    return [{**part, "files": [planning.repo_path(path) for path in part["files"]]} for part in parts]
 
 
 def check_parent(parent):
@@ -98,11 +90,11 @@ def check_partition(parent, parts):
     check_assigned("flag", profile["flags"], [flag for part in parts for flag in part.get("flags", [])], shared=True)
 
 
-def check_lanes(parent, built):
-    """Refuse a split that separates no lane or lowers the parent's."""
-    lanes = [run["profile"]["name"] for _, run, _ in built]
-    highest = max(lanes, key=policy.PROFILES.index)
-    if len(set(lanes)) == 1:
+def check_profiles(parent, built):
+    """Refuse a split that separates no profile or lowers the parent's."""
+    profiles = [run["profile"]["name"] for _, run, _ in built]
+    highest = max(profiles, key=policy.PROFILES.index)
+    if len(set(profiles)) == 1:
         raise policy.PolicyError(f"every part is {highest}; run them as one task")
     if policy.PROFILES.index(highest) < policy.PROFILES.index(parent["profile"]["name"]):
         raise policy.PolicyError(f"the split lowers the task from {parent['profile']['name']} to {highest}")
@@ -137,11 +129,12 @@ def build_part(parent, rules, part, parts):
     estimate = [item for item in parent["profile"]["estimate"] if item[0] in part["files"]]
     run["profile"] = planning.build_profile(rules, estimate, sorted(set(part.get("flags", []))),
                                             part.get("cosmetic", False))
-    run["part"] = {"of": parent["task"]["id"], "files": part["files"], "siblings": siblings}
+    run["part"] = {"of": parent["task"]["id"], "files": part["files"], "siblings": siblings,
+                   "acceptance": data["acceptance"], "checks": data["checks"]}
     return task, run, data
 
 
-def lane(built):
+def profile_rank(built):
     return policy.PROFILES.index(built[1]["profile"]["name"])
 
 
@@ -150,6 +143,16 @@ def write_part(directory, run, data):
     (directory / "scope.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     planning.write_scope_files(directory, run["scope"])
     write_run(directory, run)
+
+
+def check_kept(run, scope):
+    """Refuse a part scope that drops an assigned criterion or check command."""
+    part = run.get("part", {})
+    present = {"criterion": [item["text"] for item in scope["acceptance"]], "check": scope["checks"]}
+    for kind, key in (("criterion", "acceptance"), ("check", "checks")):
+        missing = [item for item in part.get(key, []) if item not in present[kind]]
+        if missing:
+            raise policy.PolicyError(f"{run['task']['id']} must keep its assigned {kind}: {missing[0]}")
 
 
 def refuse_parent(args):
@@ -162,19 +165,20 @@ def refuse_parent(args):
         raise policy.PolicyError(f"{args.task} is split into {', '.join(parts)}; run each part")
 
 
-def load_parts(directory, parent):
-    return [read_run(directory.parent / task) for task in parent["split"]["parts"]]
+def judge_parts(directory, parent):
+    """Return each part's run with its gate failures."""
+    parts = [read_run(directory.parent / task) for task in parent["split"]["parts"]]
+    return [(part, gates.gate_failures(part, load_rules(part))) for part in parts]
 
 
-def part_state(run):
-    passed = not gates.gate_failures(run, load_rules(run))
+def part_state(run, failures):
     return {"id": run["task"]["id"], "profile": run["profile"]["name"],
-            "next": "passed" if passed else gates.next_stage(gates.stages(run)), "blockers": run["blockers"]}
+            "next": gates.next_stage(gates.stages(run)) if failures else "passed", "blockers": run["blockers"]}
 
 
 def summarize(directory, parent):
     """Return each part's state and the part to work on next."""
-    parts = [part_state(run) for run in load_parts(directory, parent)]
+    parts = [part_state(*judged) for judged in judge_parts(directory, parent)]
     waiting = [part["id"] for part in parts if part["next"] != "passed" and not part["blockers"]]
     stopped = "blocked" if any(part["blockers"] for part in parts) else "finish"
     return {"profile": "split", "auto": True, "parts": parts, "next": waiting[0] if waiting else stopped}
@@ -194,7 +198,7 @@ def undo(directory, reason):
         task = parent["task"]["id"]
         if not parent.get("split"):
             raise policy.PolicyError(f"{task} is not split")
-        if not is_text(reason):
+        if not planning.is_text(reason):
             raise policy.PolicyError("undoing a split needs --reason")
         names = parent["split"]["parts"]
         parts = [locks.enter_context(locked_run(directory.parent / name)) for name in names]
@@ -217,8 +221,8 @@ def command_split(args):
         parts = read_parts(args.file)
         check_partition(parent, parts)
         rules = load_rules(parent)
-        built = sorted((build_part(parent, rules, part, parts) for part in parts), key=lane)
-        check_lanes(parent, built)
+        built = sorted((build_part(parent, rules, part, parts) for part in parts), key=profile_rank)
+        check_profiles(parent, built)
         check_unused(directory, built)
         for task, run, data in built:
             write_part(directory.parent / task, run, data)

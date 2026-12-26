@@ -82,10 +82,12 @@ class SplitTest(unittest.TestCase):
             [(part["task"], part["auto"], part["repo"], part["part"]) for part in (typo, limit)],
             [({"id": "T1-typo", "source": "ticket", "title": "Fix upload message"}, True, base["repo"],
               {"of": "T1", "files": ["app/upload.py"],
-               "siblings": {"app/quote.py": "T1-limit", "tests/test_quote.py": "T1-limit"}}),
+               "siblings": {"app/quote.py": "T1-limit", "tests/test_quote.py": "T1-limit"},
+               "acceptance": [CRITERIA[0]], "checks": ["true"]}),
              ({"id": "T1-limit", "source": "ticket", "title": "Reject quantity 0"}, True, base["repo"],
               {"of": "T1", "files": ["app/quote.py", "tests/test_quote.py"],
-               "siblings": {"app/upload.py": "T1-typo"}})])
+               "siblings": {"app/upload.py": "T1-typo"},
+               "acceptance": [CRITERIA[1]], "checks": ["true"]})])
         shared = {key: base["scope"][key] for key in ("seams", "checks", "context_refs", "dependencies",
                                                       "assumptions", "blueprint")}
         self.assertEqual(
@@ -157,7 +159,8 @@ class SplitTest(unittest.TestCase):
                                  "(local, unpublished)\n"
                                  "T1-limit: gate passed: checks and independent review, not Kiwi certified "
                                  "(local, unpublished)\n"))
-        self.assertEqual(report, "\n\n".join(["# Two changes\nResult: verified\nProfile: split", *parts]) + "\n")
+        header = "# Two changes\nResult: every part passed its profile's gates (local, unpublished)\nProfile: split"
+        self.assertEqual(report, "\n\n".join([header, *parts]) + "\n")
         self.assertEqual(status, "mode: auto\nprofile: split\nT1-typo: fast, next: passed\n"
                                  "T1-limit: standard, next: passed\nnext: finish\n")
 
@@ -189,6 +192,11 @@ class SplitTest(unittest.TestCase):
             ([TYPO, changed(LIMIT, files=[*LIMIT["files"], "app/upload.py"])],
              "more than one part has file app/upload.py"),
             ([TYPO, changed(LIMIT, files=[*LIMIT["files"], "app.py"])], "the parent never declared file app.py"),
+            ([TYPO, changed(LIMIT, files=[*LIMIT["files"], "./app/upload.py"])],
+             "more than one part has file app/upload.py"),
+            ([TYPO, changed(LIMIT, files=["/app/quote.py"])], "not a file path inside the repository: '/app/quote.py'"),
+            ([TYPO, changed(LIMIT, files=["app/../../quote.py"])],
+             "not a file path inside the repository: 'app/../../quote.py'"),
             ([TYPO, changed(LIMIT, flags=[])], "no part has flag money"),
             ([TYPO, changed(LIMIT, flags=["money", "auth"])], "the parent never declared flag auth"),
         )
@@ -238,7 +246,7 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(outputs, [f"refused: {message}\n" for _, message in cases])
         self.assertEqual(records(box), before)
 
-    def test_split_that_does_not_separate_lanes_writes_nothing(self):
+    def test_split_that_does_not_separate_profiles_writes_nothing(self):
         box = Sandbox(self, files=FILES)
         parent(box, task="same", flags=())
         parent(box, task="large", flags=())
@@ -266,6 +274,75 @@ class SplitTest(unittest.TestCase):
 
         self.assertEqual([line for line in output.splitlines() if "belongs to" in line],
                          ["app/quote.py belongs to T1-limit", "tests/test_quote.py belongs to T1-limit"])
+
+    def test_dot_prefixed_paths_still_guard_sibling_files(self):
+        box = Sandbox(self, files=FILES)
+        parent(box, local=True)
+        box.ok("profile", "--change", "./app/upload.py:2", "--change", "./app/quote.py:10",
+               "--change", "tests//test_quote.py:12")
+        split(box, changed(TYPO, files=["./app/upload.py"]),
+              changed(LIMIT, files=["app/./quote.py", "./tests/test_quote.py"]))
+        path = work(box, "T1-typo", {"app/upload.py": "message = 'upload'\n"})
+        box.commit({"app/quote.py": "quantity = 1\n"}, cwd=path)
+
+        output = box.run("gate", task="T1-typo").stderr
+
+        self.assertEqual([line for line in output.splitlines() if "belongs to" in line],
+                         ["app/quote.py belongs to T1-limit"])
+
+    def test_part_scope_must_keep_what_the_split_assigned(self):
+        box = Sandbox(self, files=FILES)
+        parent(box)
+        split(box)
+        before = records(box)
+
+        results = [box.scope(task="T1-limit", acceptance=["quantity 0 is logged"]),
+                   box.scope(task="T1-limit", acceptance=[CRITERIA[1]], checks=["echo ok"])]
+        untouched = records(box)
+        added = box.scope(task="T1-limit", acceptance=[CRITERIA[1], "it is logged"], checks=["true", "echo ok"])
+
+        self.assertEqual([(result.returncode, result.stderr) for result in results],
+                         [(1, f"refused: T1-limit must keep its assigned criterion: {CRITERIA[1]}\n"),
+                          (1, "refused: T1-limit must keep its assigned check: true\n")])
+        self.assertEqual(untouched, before)
+        self.assertEqual((added.returncode, added.stderr), (0, ""))
+
+    def test_part_record_without_assigned_keys_takes_any_scope(self):
+        box = Sandbox(self, files=FILES)
+        parent(box)
+        split(box)
+        record = box.record("T1-limit")
+        del record["part"]["acceptance"], record["part"]["checks"]
+        box.record_path("T1-limit").write_text(json.dumps(record))
+
+        result = box.scope(task="T1-limit", acceptance=["quantity 0 is logged"], checks=["echo ok"])
+
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_user_chosen_parent_stays_unsplittable_after_profile_is_rerun(self):
+        box = Sandbox(self, files=FILES)
+        parent(box, flags=("--override", "critical"))
+        box.ok("profile")
+
+        output = box.refused("split", "--file", split_file(box, [TYPO, LIMIT]))
+
+        self.assertEqual(output, "refused: the user chose critical for the whole task\n")
+
+    def test_published_split_reports_that_every_part_passed(self):
+        box = Sandbox(self, files=FILES)
+        parent(box, flags=())
+        split(box, {**LIMIT, "flags": []}, TYPO)
+        for task, files in (("T1-typo", {"app/upload.py": "message = 'upload'\n"}),
+                            ("T1-limit", {"app/quote.py": "quantity = 1\n"})):
+            path = work(box, task, files)
+            box.git("push", "-q", "origin", f"feat/{task}", cwd=path)
+            box.ok("pr", "--number", "7", "--url", "https://example.invalid/pull/7",
+                   "--head", box.git("rev-parse", "HEAD", cwd=path), task=task)
+
+        output = box.ok("report")
+
+        self.assertEqual(output.splitlines()[:3],
+                         ["# Two changes", "Result: every part passed its profile's gates", "Profile: split"])
 
     def test_undo_returns_the_parent_to_one_task_and_blocks_the_parts(self):
         box = Sandbox(self, files=FILES)
