@@ -1,0 +1,51 @@
+scripts/task_to_pr_sandbox.py
+  s_c4a83704aaac2c::t_2777c4246443e6 1-191
+skills/engineering/phoenixtw-task-to-pr/references/routing.json
+  s_c4a83704aaac2c::t_93dd1ecb043814 13-16,33-36,55-58
+  s_c4a83704aaac2c::t_9588e9a2a1115d 1-12,17-32,37-54,59-185
+skills/engineering/phoenixtw-task-to-pr/scripts/policy.py
+  s_c4a83704aaac2c::t_93dd1ecb043814 29
+  s_c4a83704aaac2c::t_9588e9a2a1115d 1-28,30-193
+scripts/test-policy.py
+  s_c4a83704aaac2c::t_8773686d294956 1-14,16-21,25-155,157-185,187-219
+  s_c4a83704aaac2c::t_9588e9a2a1115d 15
+  s_c4a83704aaac2c::t_93dd1ecb043814 22-24,156,186
+skills/engineering/phoenixtw-task-to-pr/references/review.schema.json
+  s_c4a83704aaac2c::t_fed8018a9141bc 1-25
+skills/engineering/phoenixtw-task-to-pr/scripts/task_state.py
+  s_c4a83704aaac2c::t_f6e5b8edbec48e 1-9,11-13,16-282,286-433,440-469
+  s_c4a83704aaac2c::t_fed8018a9141bc 10,14-15,283-285,434-439
+skills/engineering/phoenixtw-task-to-pr/scripts/store.py
+  s_c4a83704aaac2c::t_fed8018a9141bc 1-130
+skills/engineering/phoenixtw-task-to-pr/scripts/brief.py
+  s_c4a83704aaac2c::t_93dd1ecb043814 1-90
+scripts/test-harness.py
+  s_c4a83704aaac2c::t_da9e157a2ab846 1-286
+scripts/test-task-state.py
+  s_c4a83704aaac2c::t_04c6fcafdde7fe 257
+  s_c4a83704aaac2c::t_2777c4246443e6 1-256,258-264
+skills/engineering/phoenixtw-task-to-pr/scripts/dispatch.py
+  s_c4a83704aaac2c::t_f23c6cce918ba5 141
+  s_c4a83704aaac2c::t_fed8018a9141bc 1-140,142-272
+skills/engineering/phoenixtw-task-to-pr/scripts/harness.py
+  s_c4a83704aaac2c::t_fed8018a9141bc 3,8,12-14,35-137
+  s_c4a83704aaac2c::t_93dd1ecb043814 1-2,4-7,9-11,15-34
+skills/engineering/phoenixtw-task-to-pr/scripts/gates.py
+  s_c4a83704aaac2c::t_93dd1ecb043814 1-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dbc18aa99c55714352bb4817a521e1f06be2bb59",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
