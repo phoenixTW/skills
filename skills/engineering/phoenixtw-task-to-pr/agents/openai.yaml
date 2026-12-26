@@ -1,0 +1,5 @@
+interface:
+  display_name: "Task to PR"
+  short_description: "Risk-profiled, resumable path from a task to a verified PR"
+policy:
+  allow_implicit_invocation: false

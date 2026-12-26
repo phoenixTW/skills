@@ -1,31 +1,36 @@
-# Dispatch contract
+# Dispatch
 
-Dispatch fresh model contexts with the worktree path, pinned base/head, original task and acceptance criteria, applicable PhoenixTW skill instructions, owned files, permitted actions and required evidence. Wait for completion and inspect the result. Keep one writer per file. Pass context using files or structured tool arguments. Use installed model IDs, record actual model and effort, and surface unavailable routes instead of silently substituting models.
+`T dispatch --role <implement|mechanical|review|qa>` builds a fresh brief from the run record, sends it to the role's route and records the outcome, model, usage and log. Add `--note "<context>"` for what the record lacks, such as a request to apply `code-simplification`.
 
-## Claude workers
+A dispatch can run for many minutes. Start it in the background and wait for its exit. It exits non-zero and records no evidence when the worker fails, times out, is unavailable or returns an unusable verdict. Read the log it names, fix the cause and rerun that stage.
 
-Use native delegation when it accepts the exact model and effort. Otherwise run a fresh Claude CLI session from the worktree, passing the task brief on stdin:
+`T review-plan` sends the scope's blueprint to the `review_critical` route read-only and records the findings. Run and troubleshoot it like a dispatch.
 
-```bash
-claude -p --model claude-sonnet-5-5 --effort high < "$brief"
-claude -p --model haiku --effort high < "$brief"
+A Codex-hosted coordinator needs network approval for the `claude` and `gh` calls.
+
+## Routes
+
+Defaults are in [routing.json](routing.json). `T route --role <role> --access <read|write|execute>` prints the exact command for one. Roles: `plan` (advised model for `/blueprint`), `implement_routine`, `implement_complex`, `review`, `review_critical`, `qa`, `mechanical`.
+
+Override in `~/.phoenixtw/config.json`, or the file named by `$PHOENIXTW_CONFIG`:
+
+```json
+{"roles": {"implement_routine": {"harness": "pi", "model": "local-model"}},
+ "harnesses": {"pi": {"write": ["pi", "--model", "{model}", "-p"]}},
+ "budgets": {"brief_chars": 16000},
+ "critical_paths": ["ledger/*"]}
 ```
 
-For substantive repairs reuse the implementation session if available or hand off the original contract and reviewed evidence. Haiku handles Git/GitHub operations only after the coordinator checks the diff, head and authorization. Workers report actual check results and failed prerequisites. Commit only intended source changes; keep QA artifacts and local run notes out of Git.
+A harness template is an argv per access level that reads the brief on stdin. `events` names its output format: `claude`, `codex` or `text` (default). Placeholders: `{model}`, `{effort}`, `{inputs_dir}`, `{skills_dir}`, `{qa_dir}`, `{schema_path}`, `{schema_json}`. A review harness returns JSON matching [review.schema.json](review.schema.json).
 
-## Code review
+A repository may add `critical_paths` in a committed `.phoenixtw/config.json`, read from the base commit.
 
-Invoke gstack `/codex review` with the table's explicit model and effort flags in the PR worktree. Include the two `/code-review` briefs and task contract in its focus prompt as text because the wrapper does not load other installed skills. Confirm its detected base matches the PR base and that the local committed head matches GitHub. Use fresh sessions per round. Preserve Codex output and verdict; a missing, incomplete or failed review cannot pass.
+Shipped Claude routes start without MCP servers (`--strict-mcp-config`), which keeps a worker's start-up context small. When a worker needs one, such as a browser for Kiwi, add `"--mcp-config", "<file>"` to that harness template in user config.
 
-## QA
+## Kiwi
 
-Use `/codex consult --model gpt-6.1-terra --effort medium` in a fresh session to independently assess Kiwi's execution evidence against the original task and candidate. The gstack wrapper is read-only, so execute Kiwi first in a separate fresh Codex Terra medium session with workspace-write access for tests and evidence. Load the Phoenix `/qa` instructions and their references into that session, supply the exact task/blueprint, worktree and candidate, and require independent QA roles and actual execution. Give `/codex consult` the task, report and evidence as readable inputs, embedding content inaccessible to its sandbox. Ask for any unproven required outcome, evidence weakness or candidate mismatch and an explicit accepted/blocked assessment. Choose a new conversation if the wrapper offers session continuation.
+`T dispatch --role qa` requires passing checks and review on a clean head. The worker runs the installed `qa` skill against a pinned expectation file and writes artifacts into a fresh directory in the run record. `T qa` then runs Kiwi's validator against the retained event trace and accepts `CERTIFIED` only when the report names the current head and expectation. Kiwi's validator needs `jsonschema`; `uv` supplies it when present, or point `$PHOENIXTW_QA_PYTHON` at an interpreter that has it.
 
-For the executable stage, create a unique artifact directory outside tracked source (a locally ignored directory in the worktree is readable by both sessions) and retain the native trace. From the worktree with a prepared QA prompt file:
+Native delegation tracing covers Claude Code and Codex workers only.
 
-```bash
-codex exec --model gpt-6.1-terra -c 'model_reasoning_effort="medium"' \
-  --sandbox workspace-write --add-dir "$qa_dir" --json - < "$qa_brief" > "$qa_dir/native.jsonl"
-```
-
-Use the same model and effort for QA role delegation where configurable. Follow Kiwi's source-preservation and test isolation rules. Verify the actual CLI completion, unchanged source and head, then run Kiwi's packaged validator with `--trace` pointing to the retained native trace. Require the printed CERTIFIED verdict and a positive independent `/codex consult` assessment for that head. An evidence, prerequisite or model failure blocks certification; send product/test defects to implementation and repeat on a fresh candidate.
+A Codex route for `qa` or `implement` needs loopback network access enabled in Codex config when the checks open local servers.

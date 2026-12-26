@@ -27,6 +27,28 @@ python3 scripts/skill_evals.py prompt review-pasted-diff
 
 To extend the pilot, add a realistic prompt, the expected skill, a reusable fixture, and outcomes a reviewer can observe. Add a nearby request that should activate a different skill. Reuse the fixture across those requests to isolate the effect of the wording.
 
+## Command cases
+
+The `ttp-*` cases cover `phoenixtw-task-to-pr`, which only a slash command can start. A case with `"invoke": "command"` sends the prompt as `/phoenix-eval:<skill>` with the Skill and Read tools, so it observes what the coordinator decides, not what it executes. It has no `--baseline`; compare two checkouts. Exit status 1 means the run failed or a permission was denied. Score the expectations by reading the answer.
+
+```sh
+python3 scripts/skill_evals.py run ttp-false-claim --model sonnet
+```
+
+Execution claims are covered without model calls by `scripts/test-policy.py`, `scripts/test-task-state.py`, `scripts/test-split.py` and `scripts/test-harness.py`.
+
+## Task-to-PR benchmark
+
+```sh
+python3 scripts/workflow-bench.py standard baseline
+python3 scripts/workflow-bench.py standard candidate
+python3 scripts/workflow-bench.py split candidate --coordinator <model>
+```
+
+`workflow-bench.py` runs the whole skill on a `fast`, `standard`, `critical` or `split` fixture under `fixtures/bench/`, in a temporary repository with a local origin and no PR. `baseline` is the skill at the commit pinned in the script, with its retired model routes replaced. It records wall-clock, per-model tokens, calls, tool calls, sessions and a hidden acceptance test. It costs real model usage, needs signed-in `claude` and `codex`, and `jsonschema` for the critical and split fixtures. `--coordinator` picks the coordinating model.
+
+A fixture holding an empty `auto` file starts the skill in auto mode and grants no approval in the prompt; the baseline has no auto mode, so run these as `candidate`. `split` is one: a typo and a money change in one ticket. For a split run the result lists a record per part, and the hidden test runs on all part branches merged, failing on a merge conflict. One run per cell shows a direction, not a distribution. Results: [task-to-pr optimization](../research/task-to-pr-optimization.md).
+
 ## Kiwi live QA pilot
 
 The `kiwi` fixture has a real loopback HTTP service and browser form, a two-scenario acceptance contract with a synthetic recording transcript, native Python unit/integration tests, and Playwright Test acceptance checks. The broken variant changes the lower quantity boundary so the unit/integration and UI/API regression checks detect a contract violation. Each run uses a fresh committed candidate and external evidence directory. The runner installs the fixture's locked Playwright dependencies in that temporary workspace; it requires Git, Python 3.10+, Node 20+ with npm, `jsonschema` and the selected signed-in provider CLI. UI pilots also require installed Google Chrome. Model requests use the selected host's access and billing. No product source or global skill installation is changed.

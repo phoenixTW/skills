@@ -69,9 +69,12 @@ def load_cases(skills, errors):
             continue
         if case["skill"] not in skills:
             errors.append(f"{name}: unknown skill {case['skill']}")
-        fixture = Path(case["fixture"])
-        if fixture.name != str(fixture) or not (EVALS / "fixtures" / fixture).is_file():
+        fixtures = (EVALS / "fixtures").resolve()
+        fixture = (fixtures / case["fixture"]).resolve()
+        if not fixture.is_relative_to(fixtures) or not fixture.is_file():
             errors.append(f"{name}: expected a fixture file under evals/fixtures")
+        if case.get("invoke") not in (None, "command"):
+            errors.append(f"{name}: invoke may only be \"command\"")
         expectations = case.get("expectations")
         if not isinstance(expectations, list) or not expectations or not all(
             isinstance(item, str) and item.strip() for item in expectations
@@ -82,16 +85,18 @@ def load_cases(skills, errors):
 
 def make_prompt(case):
     fixture = (EVALS / "fixtures" / case["fixture"]).read_text(encoding="utf-8").rstrip()
-    return f"{case['prompt']}\n\n```diff\n{fixture}\n```\n"
+    fence = Path(case["fixture"]).suffix.lstrip(".") or "text"
+    command = f"/{PILOT_PLUGIN}:{case['skill']} " if case.get("invoke") == "command" else ""
+    return f"{command}{case['prompt']}\n\n```{fence}\n{fixture}\n```\n"
 
 
-def run_claude(prompt, pilot_paths, baseline, model):
+def run_claude(prompt, pilot_paths, baseline, model, timeout=120, tools="Skill"):
     with tempfile.TemporaryDirectory(prefix="phoenix-skill-eval-") as directory:
         workspace = Path(directory)
         command = [
             "claude", "--print", "--verbose", "--output-format", "stream-json",
             "--setting-sources", "project", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
-            "--tools", "Skill", "--allowedTools", "Skill", "--no-session-persistence",
+            "--tools", tools, "--allowedTools", tools, "--no-session-persistence",
         ]
         if model:
             command.extend(["--model", model])
@@ -102,8 +107,8 @@ def run_claude(prompt, pilot_paths, baseline, model):
             manifest.write_text(json.dumps({"name": PILOT_PLUGIN}), encoding="utf-8")
             for path in pilot_paths:
                 shutil.copytree(path.parent, plugin / "skills" / path.parent.name)
-            command.extend(["--plugin-dir", str(plugin)])
-        result = subprocess.run(command, cwd=workspace, input=prompt, text=True, capture_output=True, timeout=120)
+            command.extend(["--plugin-dir", str(plugin), "--add-dir", str(plugin)])
+        result = subprocess.run(command, cwd=workspace, input=prompt, text=True, capture_output=True, timeout=timeout)
         if result.returncode:
             raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"Claude exited {result.returncode}")
         return [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
@@ -122,6 +127,7 @@ def report(events, case, baseline):
                 invocations.append(item["input"].get("skill", ""))
     pilot_calls = [name for name in invocations if name.startswith(f"{PILOT_PLUGIN}:")]
     expected = f"{PILOT_PLUGIN}:{case['skill']}"
+    routed = case.get("invoke") != "command" and not baseline
     passed = bool(pilot_calls) and set(pilot_calls) == {expected} and not summary.get("permission_denials")
     session = next((event for event in events if event.get("subtype") == "init"), {})
     print(json.dumps({
@@ -129,11 +135,16 @@ def report(events, case, baseline):
         "claude_code_version": session.get("claude_code_version"),
         "expected_skill": None if baseline else expected,
         "skill_calls": invocations,
-        "routing_pass": None if baseline else passed,
+        "routing_pass": passed if routed else None,
+        "usage": summary.get("modelUsage"),
+        "turns": summary.get("num_turns"),
+        "seconds": summary.get("duration_ms", 0) / 1000,
+        "cost_usd": summary.get("total_cost_usd"),
         "answer": summary.get("result", ""),
         "behavior_expectations_for_reviewer": case["expectations"],
     }, indent=2, ensure_ascii=False))
-    return 0 if baseline or passed else 1
+    denied = case.get("invoke") == "command" and summary.get("permission_denials")
+    return 1 if denied or routed and not passed else 0
 
 
 def main():
@@ -168,7 +179,13 @@ def main():
         print(prompt, end="")
         return 0
     paths = [skills[name] for name in sorted({entry["skill"] for entry in cases.values()})]
-    return report(run_claude(prompt, paths, args.baseline, args.model), case, args.baseline)
+    if case.get("invoke") == "command":
+        if args.baseline:
+            parser.error("a command case needs its skill; compare two checkouts instead of --baseline")
+        events = run_claude(prompt, paths, False, args.model, timeout=600, tools="Skill,Read")
+    else:
+        events = run_claude(prompt, paths, args.baseline, args.model)
+    return report(events, case, args.baseline)
 
 
 if __name__ == "__main__":

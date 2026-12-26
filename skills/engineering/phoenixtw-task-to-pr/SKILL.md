@@ -1,55 +1,102 @@
 ---
 name: phoenixtw-task-to-pr
-description: Take a task or existing GitHub PR through implementation, iterative review, QA and a merge-ready PR.
+description: Take a task or existing GitHub PR to a verified, merge-ready PR under a risk-based profile, resumable from a run record.
 disable-model-invocation: true
 ---
 
 # Task to PR
 
-Accept a ticket, requirement, spec, conversation or open PR. Leave the reviewed PR open for the user to merge. Adapted from [ponytail-task-to-pr](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-task-to-pr/SKILL.md).
+One run takes one task in one repository to a PR left open for the user to merge; a split auto run leaves one PR per part. Adapted from [ponytail-task-to-pr](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-task-to-pr/SKILL.md).
 
-## Model routing
+You coordinate: plan, run the script, commit, publish and decide. Fresh model workers write code, review and certify.
 
-Run from Claude Code with authenticated `claude`, `codex`, `gh` and gstack's `/codex` skill. Resolve PhoenixTW companion skills by qualified name or installed path; read user-invoked companions directly and apply the named steps. Use the [dispatch contract](references/dispatch.md) for every stage.
+`T` means `python3 <this skill's directory>/scripts/task_state.py <command> --task <id> --repo <repository>`. Use the ticket id, `pr-<number>` or a short slug as the id. Every claim that something passed quotes `T` output.
 
-| Work | Model | Effort |
-| --- | --- | --- |
-| Plan, implementation, substantive fixes | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | high |
-| Code review and QA | Codex Terra (`gpt-6.1-terra`) via `/codex` | medium |
-| Mechanical tasks, commit, push, PR writing/publication | Latest Claude Haiku (`haiku`) | high |
+## Invocation
+
+| Form | Run |
+| --- | --- |
+| `<task>` | the steps below, stopping for approval |
+| `auto <task>` | `T init --auto`, then read [auto mode](references/auto.md): it replaces the approval, blueprint and question stops below |
+| `auto critical <task>` | the same, at critical |
+
+## 0. Resume first
+
+Run `T init --title "<title>"` (add `--local` when the user wants no publication; for an existing PR add `--base-ref <remote>/<base>`, and `--push-remote` when its branch lives on a fork), then `T status`. A resumed run continues at `next`; passed stages stay passed. Read the [execution contract](references/execution-contract.md) when a stage shows `stale` or `failed`, the run is blocked, or a command refuses.
+
+After a context reset, the record, the repository and the approved documents are the sources of truth: follow `context-engineering`'s restartable session boundaries.
 
 ## 1. Establish the task
 
-Resolve ticket contents and comments using the configured tracker. For an existing PR, read its body, linked requirements and discussions and resume its branch. With no argument, use the conversation. Dispatch Sonnet to record the acceptance criteria, constraints and checks. Use `/blueprint` for a change that needs a file-level plan and explicit scenarios. Restate the task and proposed checks in a short plan, including authorization to push, open the PR, post reviews, reply and resolve threads. Obtain approval once, unless already granted for this workflow.
+Read the ticket and its comments, or the PR body, linked requirements and discussion, or the conversation. Find the repository's mandatory checks in its instructions and CI. Write a scope file outside the source tree:
 
-**Done when:** the task and publication scope are agreed, requirements are accessible, and the requested model routes are available.
+```json
+{"requirements": "what and why", "acceptance": ["observable outcome"], "constraints": ["..."],
+ "seams": ["public interface the tests go through"], "checks": ["every mandatory command"],
+ "context_refs": [{"path": "src/x.py", "why": "owns the rule"}]}
+```
+
+Add `"blueprint": "<path>"` for an accepted blueprint. Reference documents by path.
+
+Run `T scope --file <file>`, then `T profile --change <path>:<expected lines>` for each expected file. Declare every risk that applies with `--flag`: `auth`, `money`, `personal-data`, `secrets`, `data-migration`, `public-api`, `cross-service`, `concurrency`, `infra`. Add `--cosmetic` only when the whole change is docs, typos or formatting with behaviour unchanged: fast needs it, and every other change starts at standard.
+
+| Profile | Gates |
+| --- | --- |
+| fast | mandatory checks |
+| standard | checks, independent review |
+| critical | blueprint (user-accepted; plan-reviewed in auto), checks, review, Kiwi certification |
+
+The user may raise the profile with `--override <profile> --reason "<their reason>"`, or lower it while no critical signal stands. With a flag or critical path present the run stays critical; offer no lower profile.
+
+For critical without an accepted blueprint, stop and ask the user to run `/blueprint`, then record its path in the scope file. A task spanning repositories takes one run each, flagged `cross-service`.
+
+Present one short plan: profile with its signals, acceptance criteria, checks, test seams, publication actions (`push`, `pr`, `review`, `reply`, `resolve`), and that implementers get a shell inside the worktree. Obtain approval once, then record it in a single `T approve`, repeating `--publish <action>` for each approved action. Merging and deploying stay with the user.
+
+**Done when:** `T status` shows `plan: done`.
 
 ## 2. Isolate the work
 
-Use `/create-worktree` conventions. Reuse an appropriate linked worktree or create a feature branch from the fetched target base. For an existing PR, reuse or check out its actual source branch in an isolated worktree; verify the source repository and push access, including forks. Preserve unrelated local changes and account for any earlier intended task edits. Record the repository, base SHA, worktree, branch and starting head. Keep run notes, task contract and QA artifacts outside committed source.
+Follow `create-worktree` conventions: reuse a suitable linked worktree or branch from the fetched base. For an existing PR, use its real source branch and confirm push access, forks included. Then `T workspace --path <worktree>`.
 
-**Done when:** the correct branch is checked out, the base is pinned, and the task has an isolated clean starting state.
+For a PR that already has commits, run `T adopt` once, and record each unanswered comment with `T finding --add "<claim and link>"`.
 
-## 3. Implement and open the PR
+**Done when:** `T status` shows `isolate: done`.
 
-Dispatch implementation with `/coding-standards`, `/tdd` and `/code-simplification` as applicable. Use `/implement` for its implementation procedure, with commit and independent review deferred to their assigned stages. Use Haiku for bounded mechanical edits (for example documentation typos or formatting); send behavior, architecture and regression fixes to Sonnet. Run the repository's required tests, lint, typechecks and build.
+## 3. Implement
 
-Dispatch Haiku to commit the verified changes, use `/pr` and the repository template for the PR body, push normally and open a PR. Reuse the existing PR on continuation or retry. Initial PR publication may precede review and QA; mark those checks pending and create new PRs as drafts until certified.
+Run `T dispatch --role implement`; use `--role mechanical` for typo and formatting edits below critical. `implement: uncommitted` means a worker's changes await your inspection and commit, not another dispatch. Routes, long runs and failures: [dispatch](references/dispatch.md). Inspect the diff against the plan, then commit it in the repository's commit style.
 
-**Done when:** mandatory checks pass, the intended diff is committed, and GitHub confirms the PR and its current head SHA.
+**Done when:** `T status` shows `implement: done`.
 
-## 4. Review and repair loop (max 10 rounds)
+## 4. Verify and publish
 
-Resume existing PRs by collecting outstanding feedback and prior decisions first. Continue round numbering from the PR's recorded reviews.
+On a clean committed head, run `T verify` and, for standard and critical, `T dispatch --role review` at the same time.
 
-1. Run fresh `/codex review --model gpt-6.1-terra --effort medium` against the full PR diff. Supply the Phoenix `/code-review` Standards and Spec briefs, pinned contract and prior rejected findings with evidence. Require concrete location, trigger, consequence, proposed fix and severity for each finding, or an explicit clean verdict.
-2. Publish the review and collect all outstanding feedback using [GitHub review handling](references/github-loop.md).
-3. Apply `/critique`'s evidence-based assessment to every claim. Fix every confirmed in-scope issue regardless of severity; reject false positives and intended behavior with concrete evidence. Resolve material ambiguities with the user while continuing independent work. Retain decisions with their source links.
-4. Dispatch the assigned implementation model for fixes. Rerun required checks, then have Haiku commit and push, reply to every addressed item and resolve eligible threads. Follow the GitHub handling reference for ordering and concurrency checks.
-5. When code review is clean and actionable feedback is accounted for, execute Kiwi `/qa` on the exact head using the [QA dispatch](references/dispatch.md#qa). Correct confirmed QA defects, then repeat review and QA on the new head. Refresh GitHub feedback and head before completing.
+Once checks pass, push and open or reuse the PR using `pr` and the repository template, as a draft until the gate passes. Record it with `T pr --number <n> --url <url> --head <headRefOid from gh pr view>`, then post the review following [GitHub review handling](references/github-loop.md). Local runs skip publication.
 
-**Done when:** the latest fresh review is clean, Kiwi is CERTIFIED on the same head, required checks pass, and all actionable feedback is resolved or answered with evidence. Human threads with rejected claims may remain open for their authors. Stop after round 10 or a genuine blocker and report outstanding work.
+**Done when:** `checks` and `review` have results for the current head, and `publish` is `done` unless the run is local.
 
-## 5. Finish
+## 5. Repair
 
-Have Haiku update the PR with actual verification evidence and mark a newly created draft ready for review only when all gates pass. Leave existing PR readiness as found. Report the PR URL, head SHA, rounds, fixes, rejected findings and reasons, open human threads, QA verdict and evidence path. For an incomplete run, report the failed gate and how to resume the same PR.
+Assess every open finding with `critique`'s `references/assessment.md`:
+
+- Wrong: `T finding --finding <id> --status rejected --evidence "<test, line or requirement>"`. For P0 and P1 also run `T dispatch --role review --challenge <id>`.
+- Right: `T dispatch --role implement --fixes <checks|review|qa|feedback>`, commit, `T finding --finding <id> --status fixed --evidence "<commit and proof>"`, then repeat step 4.
+
+The script picks the stronger model and then blocks the run as attempts fail. Report a blocker to the user; `T unblock --reason` records their decision to continue. Raise material ambiguities while independent work continues.
+
+**Done when:** `checks` and `review` are `done` on the current head and no finding is open.
+
+## 6. Certify (critical)
+
+Run `T dispatch --role qa`, then `T qa`. A `FAILED` verdict returns to step 5 with `--fixes qa`. For `BLOCKED`, supply the missing prerequisite or `T block --reason` and report it.
+
+**Done when:** `T qa` prints `Kiwi verdict: CERTIFIED` for the current head.
+
+## 7. Finish
+
+Run `T gate`. Only exit 0 completes the run; each line it prints names what is left, and `profile must rise` returns to step 1. Then refresh PR feedback, put `T report` evidence and its result label, verbatim, in the PR, and mark a PR you created ready.
+
+Report the PR URL, head, profile, result label, review rounds, fixes, rejected findings and open human threads. For an incomplete run, report the gate lines and that the same task id resumes it.
+
+Between steps, report gates, blockers and decisions.

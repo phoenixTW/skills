@@ -1,6 +1,6 @@
 {
   "name": "phoenix-skills",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "PhoenixTW engineering and productivity workflows, audit commands and specialist agents.",
   "author": {"name": "PhoenixTW"},
   "repository": "https://github.com/phoenixTW/skills",

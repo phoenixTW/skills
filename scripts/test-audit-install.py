@@ -4,6 +4,7 @@
 import os
 import subprocess
 import shutil
+import sys
 import json
 import tempfile
 import unittest
@@ -158,12 +159,20 @@ class AuditInstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         skills = home / ".claude/skills"
         self.assertEqual({p.name for p in skills.iterdir()}, {
-            "phoenixtw-task-to-pr", "create-worktree", "blueprint", "implement", "coding-standards",
+            "phoenixtw-task-to-pr", "create-worktree", "blueprint", "context-engineering", "coding-standards",
             "refactoring", "tdd", "codebase-design", "code-simplification", "code-review", "critique",
             "github-review", "qa", "pr", "accessibility-engineering", "performance-optimization",
         })
-        for reference in ("dispatch.md", "github-loop.md"):
-            self.assertTrue((skills / "phoenixtw-task-to-pr/references" / reference).is_file())
+        workflow = skills / "phoenixtw-task-to-pr"
+        for reference in ("dispatch.md", "execution-contract.md", "github-loop.md", "review.schema.json",
+                          "routing.json"):
+            self.assertTrue((workflow / "references" / reference).is_file())
+        for script in ("brief.py", "dispatch.py", "gates.py", "harness.py", "policy.py", "store.py", "task_state.py"):
+            self.assertTrue((workflow / "scripts" / script).is_file())
+        installed = subprocess.run([sys.executable, "-B", str(workflow / "scripts/task_state.py"), "--help"],
+                                   env=dict(os.environ, HOME=str(home)), capture_output=True, text=True)
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        self.assertTrue((skills / "critique/references/assessment.md").is_file())
         self.assertTrue((skills / "qa/assets/qa-report.schema.json").is_file())
         self.assertTrue((skills / "qa/assets/qa-review.schema.json").is_file())
         self.assertTrue((home / ".claude/agents/phoenix-qa-general.md").is_file())

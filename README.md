@@ -194,13 +194,23 @@ For example, invoke `/phoenix-skills:qa Verify invoice CSV export against the ac
 
 ### Task to PR
 
-Use `/phoenix-skills:phoenixtw-task-to-pr <task or PR URL>` in Claude Code. The workflow creates or resumes an isolated branch, implements and opens a PR, then iterates through review, fixes and Kiwi QA. It leaves the verified PR open for you to merge. Install the companion skills and QA agents for both providers:
+Use `/phoenix-skills:phoenixtw-task-to-pr <task or PR URL>` in Claude Code. The workflow picks a profile from the change's size and risk, works in an isolated branch and leaves the verified PR open for you to merge:
+
+| Profile | Gates |
+| --- | --- |
+| Fast (docs, typos, formatting; behaviour unchanged) | the repository's mandatory checks |
+| Standard | checks and an independent review |
+| Critical | your accepted blueprint (in auto, a written and reviewed one), checks, review and Kiwi QA certification |
+
+`/phoenix-skills:phoenixtw-task-to-pr auto <task>` runs without approval stops and leaves merge and deploy to you; the workflow writes any critical blueprint itself and has it reviewed. A task with independent parts in different profiles is split into one PR per part. It stops to ask only for missing access, an unsettled meaning in critical work, unrequested data destruction, spent retries or a run the script cannot move forward ([auto mode](skills/engineering/phoenixtw-task-to-pr/references/auto.md)).
+
+Progress is kept in a run record outside the repository, so a run resumes by task id without repeating stages whose evidence still holds. Install the companion skills and QA agents for both providers:
 
 ```bash
 npx --yes --package github:phoenixTW/skills -- phoenixtw-skills --skill phoenixtw-task-to-pr --agent claude-code --agent codex
 ```
 
-With the unified installer, invoke `/phoenixtw-task-to-pr`. The workflow requires authenticated Claude Code, Codex and GitHub CLIs plus the separately installed [gstack `/codex` skill](https://github.com/garrytan/gstack). See the [skill](skills/engineering/phoenixtw-task-to-pr/SKILL.md) for model routing and workflow gates. A [TOML command](commands/phoenixtw-task-to-pr.toml) is also supplied for hosts that support that format.
+With the unified installer, invoke `/phoenixtw-task-to-pr`. The workflow requires Python 3.10+ and authenticated Claude Code, Codex and GitHub CLIs. See the [skill](skills/engineering/phoenixtw-task-to-pr/SKILL.md), [model routes](skills/engineering/phoenixtw-task-to-pr/references/dispatch.md), [execution contract](skills/engineering/phoenixtw-task-to-pr/references/execution-contract.md) and [measured comparison](research/task-to-pr-optimization.md). A [TOML command](commands/phoenixtw-task-to-pr.toml) is also supplied for hosts that support that format.
 
 ### Native Codex plugin
 
