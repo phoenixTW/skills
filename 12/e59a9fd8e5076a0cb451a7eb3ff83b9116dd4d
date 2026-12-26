@@ -1,0 +1,20 @@
+research/task-to-pr-optimization.md
+  s_c4a83704aaac2c::t_0d8c2567feae38 1-71,73-107
+  s_c4a83704aaac2c::t_856f31325c69c0 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "12e59a9fd8e5076a0cb451a7eb3ff83b9116dd4d",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
