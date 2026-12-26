@@ -106,3 +106,20 @@ Within Kiwi, the first summarizer round returned `BLOCKED` because the required 
 2. Benchmark a fixture with a seeded defect on the current routes to measure review rounds.
 3. Make the benchmark collect Claude workers that save no session.
 4. Run the GitHub PR path end to end.
+
+## Auto mode: one live run
+
+Measured on 26 December 2026 at commit `1b67633`: `python3 scripts/workflow-bench.py split candidate --coordinator claude-opus-5-6`, one sample. The ticket holds a typo and a money change and names no profile for either; it does call the second a money risk.
+
+| Measure | Result |
+| --- | --- |
+| Questions or stops | 0 |
+| Split chosen by the run | typo: fast; quantity limit: critical |
+| Wall clock | 643 s, of which Kiwi 430 s |
+| Plan review, code review | Terra, 1 round each, both passed |
+| Kiwi verdict on the critical part | CERTIFIED |
+| Hidden test with both branches merged | passed |
+
+There is no baseline for this fixture, and the coordinator is Opus where the earlier runs used Sonnet, so the time is not comparable with the tables above.
+
+Commit `2008e77` then made a part keep its assigned criteria and checks, held a chosen profile on rerun and normalised paths. Deterministic tests cover those three; no live run has. Also unmeasured: an auto run that opens GitHub PRs, one that stops with a question, and a split that is undone.
