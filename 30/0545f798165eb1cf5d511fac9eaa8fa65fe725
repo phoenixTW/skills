@@ -1,0 +1,73 @@
+skills/engineering/phoenixtw-task-to-pr/references/dispatch.md
+  s_c4a83704aaac2c::t_fa402eafad8ec5 1,3,5,7,9-11,13,15-20,22,24,26,28,30,32
+skills/engineering/phoenixtw-task-to-pr/references/execution-contract.md
+  s_c4a83704aaac2c::t_fa402eafad8ec5 1-33,35
+  s_c4a83704aaac2c::t_f5d891bed43b06 34
+install.sh
+  s_c4a83704aaac2c::t_840b57d674cbad 392
+.claude-plugin/plugin.json
+  s_c4a83704aaac2c::t_840b57d674cbad 3
+README.md
+  s_c4a83704aaac2c::t_840b57d674cbad 197-205,211
+commands/phoenixtw-task-to-pr.toml
+  s_c4a83704aaac2c::t_fa402eafad8ec5 1
+.claude-plugin/marketplace.json
+  s_c4a83704aaac2c::t_840b57d674cbad 10
+.codex-plugin/plugin.json
+  s_c4a83704aaac2c::t_840b57d674cbad 3
+.github/workflows/skills.yml
+  s_c4a83704aaac2c::t_840b57d674cbad 19-21
+scripts/test-audit-install.py
+  s_c4a83704aaac2c::t_840b57d674cbad 7,162,166-174
+evals/fixtures/task-to-pr/context-reset.md
+  s_c4a83704aaac2c::t_5936380c09ecaa 1-13
+evals/fixtures/task-to-pr/critical.md
+  s_c4a83704aaac2c::t_5936380c09ecaa 1-3
+scripts/skill_evals.py
+  s_c4a83704aaac2c::t_5936380c09ecaa 72-74,76-77,88-90,93,99,110-111,130,138-142,146,181-187
+scripts/test-task-state.py
+  s_c4a83704aaac2c::t_f5d891bed43b06 235
+skills/engineering/phoenixtw-task-to-pr/scripts/task_state.py
+  s_c4a83704aaac2c::t_f5d891bed43b06 273-275,444
+evals/fixtures/task-to-pr/standard.md
+  s_c4a83704aaac2c::t_5936380c09ecaa 1-4
+evals/fixtures/task-to-pr/fast.md
+  s_c4a83704aaac2c::t_5936380c09ecaa 1-3
+package.json
+  s_c4a83704aaac2c::t_840b57d674cbad 3
+scripts/test-harness.py
+  s_c4a83704aaac2c::t_f5d891bed43b06 125,135,148,161,172
+evals/fixtures/task-to-pr/escalate.md
+  s_c4a83704aaac2c::t_5936380c09ecaa 1-6
+evals/fixtures/task-to-pr/false-claim.md
+  s_c4a83704aaac2c::t_5936380c09ecaa 1-4
+skills/engineering/phoenixtw-task-to-pr/references/github-loop.md
+  s_c4a83704aaac2c::t_fa402eafad8ec5 3,5,7-8
+evals/fixtures/task-to-pr/resume.md
+  s_c4a83704aaac2c::t_5936380c09ecaa 1-16
+evals/cases.json
+  s_c4a83704aaac2c::t_5936380c09ecaa 42-118
+skills/engineering/phoenixtw-task-to-pr/agents/openai.yaml
+  s_c4a83704aaac2c::t_fa402eafad8ec5 1-5
+skills/engineering/phoenixtw-task-to-pr/SKILL.md
+  s_c4a83704aaac2c::t_f5d891bed43b06 41,45,75-76
+  s_c4a83704aaac2c::t_fa402eafad8ec5 3,9,11,13,15-19,23-27,29-30,32-33,35-40,42-43,47,51-68,71,73,78,80,82,84,86,88,90,92,94
+  s_c4a83704aaac2c::t_a04c90d2731247 28,31,69
+  s_c4a83704aaac2c::t_637411049f0e1c 44,46,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "300545f798165eb1cf5d511fac9eaa8fa65fe725",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
