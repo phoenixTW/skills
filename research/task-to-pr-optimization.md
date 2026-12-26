@@ -123,3 +123,18 @@ Measured on 26 December 2026 at commit `1b67633`: `python3 scripts/workflow-benc
 There is no baseline for this fixture, and the coordinator is Opus where the earlier runs used Sonnet, so the time is not comparable with the tables above.
 
 Commit `2008e77` then made a part keep its assigned criteria and checks, held a chosen profile on rerun and normalised paths. Deterministic tests cover those three; no live run has. Also unmeasured: an auto run that opens GitHub PRs, one that stops with a question, and a split that is undone.
+
+## Scenario evidence and Kiwi on every code change: two live runs
+
+Measured on 26 December 2026 with `python3 scripts/workflow-bench.py <fixture> candidate --coordinator claude-opus-5-6`, one sample each. Standard now also requires Kiwi, and `T report --pr` prints each planned scenario with what Kiwi saw.
+
+| Measure | `standard` | `critical` |
+| --- | --- | --- |
+| Questions or stops | 0 | 0 |
+| Wall clock | 439 s | 575 s |
+| Of which Kiwi | 333 s | 421 s |
+| Review rounds | 1 | 1 |
+| Scenarios certified | 9 of 9 | 5 of 5, four of them from the blueprint |
+| Hidden test | passed | passed |
+
+The `standard` run preceded the fixes from code review; the `critical` run used the final code. The `critical` fixture's blueprint was first moved to the current `/blueprint` headings and gained one in-range case. Both runs were local, so neither opened a PR. The CI check was tried separately against real pull requests: it read a passing one and refused a different commit and a missing PR.
