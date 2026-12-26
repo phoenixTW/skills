@@ -11,6 +11,7 @@ import scenarios
 
 BLOCKING_PRIORITIES = ("P0", "P1")
 CI_TIMEOUT_SECONDS = 30
+DIFF = ("diff", "--no-renames", "--ignore-submodules=dirty")
 
 
 def git(path, *args, check=True):
@@ -38,15 +39,15 @@ def tree(path):
 
 def dirty(path, untracked=True):
     mode = "--untracked-files=all" if untracked else "--untracked-files=no"
-    result = subprocess.run(["git", "-C", str(path), "status", "--porcelain", "--no-renames", "-z", mode],
-                            capture_output=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(["git", "-C", str(path), "status", "--porcelain", "--no-renames", "-z", mode,
+                             "--ignore-submodules=dirty"], capture_output=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise policy.PolicyError(f"git status: {result.stderr.strip()}")
     return [entry[3:] for entry in result.stdout.split("\0") if entry]
 
 
 def names(path, *args):
-    return [name for name in git(path, "diff", "--name-only", "--no-renames", "-z", *args).split("\0") if name]
+    return [name for name in git(path, *DIFF, "--name-only", "-z", *args).split("\0") if name]
 
 
 def commits_ahead(path, base_sha):
@@ -64,18 +65,35 @@ def live_worktree(run):
     return worktree if worktree and Path(worktree).is_dir() else ""
 
 
+def untracked_files(path):
+    return [name for name in git(path, "ls-files", "--others", "--exclude-standard", "-z").split("\0") if name]
+
+
 def changed_files(path, base_sha):
     """Changed lines per path since the task forked, including uncommitted work."""
     fork = git(path, "merge-base", base_sha, "HEAD")
     changes = {}
-    for entry in git(path, "diff", "--numstat", "--no-renames", "-z", fork).split("\0"):
+    for entry in git(path, *DIFF, "--numstat", "-z", fork).split("\0"):
         if entry:
             added, removed, name = entry.split("\t", 2)
             changes[name] = sum(int(count) for count in (added, removed) if count != "-")
-    for name in git(path, "ls-files", "--others", "--exclude-standard", "-z").split("\0"):
-        if name:
-            changes[name] = line_count(Path(path) / name)
+    for name in untracked_files(path):
+        changes[name] = line_count(Path(path) / name)
     return sorted(changes.items())
+
+
+def runnable(file):
+    """Say whether an untracked entry is a link, a nested repo or executable."""
+    return file.is_symlink() or file.is_dir() or bool(file.stat().st_mode & 0o111)
+
+
+def code_by_mode(path, base_sha):
+    """Changed paths that are code whatever their name, by mode before or after."""
+    fork = git(path, "merge-base", base_sha, "HEAD")
+    fields = git(path, *DIFF, "--raw", "-z", fork).split("\0")
+    found = {name for modes, name in zip(fields[::2], fields[1::2])
+             if set(modes.lstrip(":").split()[:2]) & set(policy.CODE_MODES)}
+    return found | {name for name in untracked_files(path) if runnable(Path(path) / name)}
 
 
 def base_drift(run):
@@ -140,13 +158,27 @@ def under_reviewed(run, evidence):
     return run["profile"].get("name") == "critical" and evidence.get("role") != "review_critical"
 
 
+def qa_call(run, commit):
+    """Return the latest completed Kiwi call for this scope and commit, or None."""
+    calls = [call for call in run["calls"] if call["role"] == "qa" and call["status"] == "ok"
+             and call["head"] == commit and call["fingerprint"]["scope_sha256"] == run["scope"].get("sha256")]
+    return calls[-1] if calls else None
+
+
+def unrecorded_qa(run):
+    """Say whether a Kiwi run on this commit is newer than the recorded verdict."""
+    worktree = live_worktree(run)
+    call = qa_call(run, head(worktree)) if worktree else None
+    return bool(call) and run["evidence"]["qa"].get("artifacts") != call["artifact_dir"]
+
+
 def evidence_state(run, gate):
     evidence = run["evidence"][gate]
     if not evidence or not live_worktree(run):
         return "pending"
     if not is_fresh(run, evidence) or gate == "review" and under_reviewed(run, evidence):
         return "stale"
-    if gate == "qa" and evidence["head"] != head(run["repo"]["worktree"]):
+    if gate == "qa" and (evidence["head"] != head(run["repo"]["worktree"]) or unrecorded_qa(run)):
         return "stale"
     passed = {"checks": lambda: evidence["passed"],
               "review": lambda: review_passes(run, evidence),
@@ -306,11 +338,13 @@ def next_stage(states):
 
 def profile_failures(run, rules):
     profile = run["profile"]
-    changes = changed_files(run["repo"]["worktree"], run["repo"]["base_sha"])
-    recommended, signals = policy.recommend_profile(rules, changes, profile["flags"], profile.get("cosmetic", True))
+    worktree, base = run["repo"]["worktree"], run["repo"]["base_sha"]
+    changes, by_mode = changed_files(worktree, base), code_by_mode(worktree, base)
+    recommended, signals = policy.recommend_profile(rules, changes, profile["flags"], profile.get("cosmetic", True),
+                                                    by_mode)
     order = policy.PROFILES.index
     lowered = profile["overridden"] and order(profile["name"]) < order(profile["recommended"])
-    code = policy.first_code(changes)
+    code = policy.first_code(changes, by_mode)
     if profile["name"] == "fast" and code and recommended != "critical":
         return [f"profile must rise to standard: code {code}"]
     if order(recommended) <= order(profile["name"]) or (lowered and recommended != "critical"):

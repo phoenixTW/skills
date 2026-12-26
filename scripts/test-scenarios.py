@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check task-to-PR scenarios, their Kiwi proof, the CI gate and the PR verification section."""
 
+import hashlib
 import json
 import os
 import re
@@ -157,6 +158,37 @@ TWO = [("edge", "one <!-- unclosed"), ("edge", "zero")]
 
 
 class BlueprintTest(unittest.TestCase):
+    def test_only_an_explicit_empty_note_may_precede_the_first_scenario(self):
+        notes = ("None.", "none yet", "N/A", "n/a: no edges", "Not applicable here.", "  NONE")
+        prose = ("Nonetheless it may fail", "Nothing", "The upload may be empty", "(none)", "_None_",
+                 "not applicablex")
+
+        results = [parsed(EDGE + line + "\n") for line in (*notes, *prose)]
+
+        self.assertEqual(results, [[]] * len(notes) + [stray(3, line) for line in prose])
+
+    def test_scenarios_under_any_other_heading_are_refused(self):
+        item = "\n\n1. **zero**\n"
+        refused = ("## Scenarios", "## Failure cases", "## Negative scenarios", "### Other Cases", "# Scenario")
+        allowed = ("## Touch list", "## Showcase", "## Casework")
+        section_first = "## Edge cases" + item + "\n## Notes\n"
+
+        results = [parsed(section_first + heading + item) for heading in (*refused, *allowed)]
+        empty = parsed("## Scenarios\n\nSee below.\n\n## Edge cases" + item)
+        nested = parsed(section_first + "### Edge cases" + item)
+
+        titles = [heading.lstrip("# ") for heading in refused]
+        self.assertEqual(results, [f'blueprint line 6 has scenarios under "{title}"; use Happy path, Edge cases or '
+                                   "Failure scenarios" for title in titles] + [ZERO] * len(allowed))
+        self.assertEqual((empty, nested), (ZERO, "blueprint line 6 must be a level-2 heading: ### Edge cases"))
+
+    def test_outdented_bullet_ends_a_label(self):
+        plan = EDGE + "1. **zero**\n     - Expected: rejected\n   - a later note\n"
+
+        items = scenarios.parse_blueprint(plan)
+
+        self.assertEqual([item["expect"] for item in items], ["rejected"])
+
     def test_scenario_heading_at_another_level_is_refused_unless_its_section_exists(self):
         plans = ("## Happy path\n\n1. **one**\n\n### Edge cases\n\n1. **zero**\n",
                  "# Failure scenarios\n\n1. **zero**\n", " ## Edge cases\n\n1. **zero**\n",
@@ -300,10 +332,10 @@ class KiwiRequirementTest(unittest.TestCase):
 
     def test_only_documents_are_fast(self):
         documents = ("README.md", "a.markdown", "a.rst", "a.adoc", "logo.PNG", "a.jpg", "a.jpeg", "a.gif", "a.webp",
-                     "a.pdf", "LICENSE", "sub/NOTICE", "AUTHORS", "CHANGELOG", "README", "readme.TXT", "LICENSE.txt",
-                     "Changelog")
+                     "a.pdf", "LICENSE", "sub/NOTICE", "AUTHORS", "CHANGELOG", "README", "README.TXT", "LICENSE.txt")
         code = ("app.py", "config.json", "ci.yml", "Makefile", "requirements.txt", "requirements-dev.txt",
-                "constraints.txt", "CMakeLists.txt", "LICENSE.py", "notes.txt", "docs/a.MDX", "a.svg")
+                "constraints.txt", "CMakeLists.txt", "LICENSE.py", "notes.txt", "docs/a.MDX", "a.svg", "readme.TXT",
+                "Changelog", "scripts/changelog", "bin/notice.txt", "authors", "License")
         box = opened(self)
 
         names = []
@@ -909,6 +941,319 @@ SHARED = {"kind": "edge", "when": "quantity is huge", "expect": "no overflow", "
 THREE = ["value is 2", "limit is documented", "quantity 0 is rejected"]
 
 
+def redispatch(box, verdict="FAILED", **report):
+    """Finish a newer Kiwi run on this head without recording its verdict."""
+    box.fake(claude={"qa": {"verdict": verdict, **report}})
+    box.ok("dispatch", "--role", "qa")
+
+
+class UnrecordedKiwiTest(unittest.TestCase):
+    def test_newer_kiwi_run_makes_the_recorded_verdict_stale(self):
+        box = ready(self, scope=PAIR)
+
+        redispatch(box, **report_of(("H1", "failed", True), ("F1", "failed", True)))
+        output = section(box)
+        refused = box.refused("gate")
+
+        self.assertEqual((output[1], [row.split(" | ")[3:] for row in rows(output)], refused), (
+            "## Ready to merge: NO",
+            [["⏳ not verified yet", "the latest Kiwi run is not recorded |"]] * 2, "stale: qa\n"))
+        self.assertEqual(box.status()["next"], "qa")
+
+    def test_recording_the_newer_run_replaces_the_verdict(self):
+        box = ready(self, scope=PAIR)
+        redispatch(box, **report_of(("H1", "passed", True), ("F1", "failed", True)))
+
+        box.run("qa")
+        output = section(box)
+
+        self.assertEqual([row.split(" | ")[3] for row in rows(output)], ["⏳ not verified yet", "❌ failed"])
+
+
+def bumped(box, commit):
+    """Commit a gitlink at vendor without checking a submodule out."""
+    (box.worktree / "vendor").mkdir(exist_ok=True)
+    box.git("update-index", "--add", "--cacheinfo", f"160000,{commit},vendor")
+    box.git("commit", "-qm", "bump")
+
+
+def vendored(case):
+    """Return a sandbox whose base has a submodule that git is told to ignore."""
+    box = Sandbox(case, files={".gitmodules": '[submodule "vendor"]\n\tpath = vendor\n\turl = ../vendor\n'
+                                               "\tignore = all\n"})
+    box.git("update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},vendor", cwd=box.repo)
+    box.git("commit", "-qm", "vendor", cwd=box.repo)
+    box.git("push", "-q", "origin", "HEAD:main", cwd=box.repo)
+    box.git("fetch", "-q", "origin", cwd=box.repo)
+    return box
+
+
+def first_line(box, *args):
+    return box.ok("profile", "--cosmetic", *args).splitlines()[0]
+
+
+def risen(path):
+    return f"profile: standard (recommended standard; signals: code:{path})"
+
+
+class CodeByModeTest(unittest.TestCase):
+    def test_an_ignored_submodule_on_another_commit_makes_the_worktree_dirty(self):
+        box = vendored(self)
+        clone = box.repo / "vendor"
+        clone.mkdir(exist_ok=True)
+        before = gates.dirty(box.repo)
+
+        box.git("init", "-q", cwd=clone)
+        box.commit({"lib.py": "value = 1\n"}, cwd=clone)
+
+        self.assertEqual((before, gates.dirty(box.repo)), ([], ["vendor"]))
+
+    def test_executables_and_links_are_code_whatever_their_name(self):
+        box = Sandbox(self, files={"README.md": "Old.\n", "guide.md": "Guide.\n", "tool.md": "Tool.\n"})
+        os.chmod(box.repo / "tool.md", 0o755)
+        os.symlink("app.py", box.repo / "link.md")
+        box.commit({}, cwd=box.repo)
+        box.git("push", "-q", "origin", "HEAD:main", cwd=box.repo)
+        box.git("fetch", "-q", "origin", cwd=box.repo)
+        box.start("--change", "README.md:1", "--cosmetic")
+        base = box.git("rev-parse", "HEAD")
+        work = box.worktree
+        cases = (("README.md", lambda: os.chmod(work / "README.md", 0o755), True),
+                 ("tool.md", lambda: os.chmod(work / "tool.md", 0o644), True),
+                 ("link.md", lambda: (work / "link.md").unlink(), True),
+                 ("new.md", lambda: os.symlink("app.py", work / "new.md"), True),
+                 ("guide.md", lambda: ((work / "guide.md").unlink(), os.symlink("app.py", work / "guide.md")), True),
+                 ("run.md", lambda: (work / "run.md").touch(mode=0o755), True),
+                 ("untracked.md", lambda: os.symlink("app.py", work / "untracked.md"), False),
+                 ("loose.md", lambda: (work / "loose.md").touch(mode=0o755), False))
+
+        outputs = []
+        for _, change, committed in cases:
+            change()
+            if committed:
+                box.commit({})
+            outputs.append(first_line(box))
+            box.git("reset", "-q", "--hard", base)
+            box.git("clean", "-qfd")
+
+        self.assertEqual(outputs, [risen(path) for path, _, _ in cases])
+
+    def test_mode_change_ends_a_documentation_only_run(self):
+        box = documented(self, scenarios=[])
+        os.chmod(box.worktree / "README.md", 0o755)
+        box.commit({})
+        box.publish()
+
+        output = section(box)
+
+        self.assertEqual((output[1], bullet(output, "Review and Kiwi")), ("## Ready to merge: NO", []))
+        self.assertIn("- profile must rise to standard: code README.md", left_to_do(output))
+
+    def test_ignored_submodule_bump_is_still_a_code_change(self):
+        box = vendored(self)
+        box.start("--change", "README.md:1", "--cosmetic")
+        box.commit({"README.md": "New.\n"})
+        bumped(box, "2" * 40)
+
+        output = first_line(box)
+
+        self.assertEqual(output, risen("vendor"))
+
+    def test_ignored_submodule_bump_on_the_base_is_drift(self):
+        box = vendored(self)
+        box.start()
+        bumped(box, "2" * 40)
+        box.git("update-index", "--cacheinfo", f"160000,{'3' * 40},vendor", cwd=box.repo)
+        box.git("commit", "-qm", "bump", cwd=box.repo)
+        box.git("push", "-q", "origin", "HEAD:main", cwd=box.repo)
+
+        drift = box.status()["drift"]
+
+        self.assertEqual(drift, {"moved": True, "overlap": ["vendor"]})
+
+    def test_reviewer_diff_shows_an_ignored_submodule_bump(self):
+        box = vendored(self)
+        box.start()
+        bumped(box, "2" * 40)
+        box.ok("adopt")
+        box.ok("verify")
+
+        box.ok("dispatch", "--role", "review")
+
+        patch = next((box.record_path().parent / "inputs").glob("*-diff.patch")).read_text()
+        self.assertIn(f"+Subproject commit {'2' * 40}", patch.splitlines())
+
+
+class LoweredFastTest(unittest.TestCase):
+    def test_fast_override_returns_to_planning_when_code_changes(self):
+        box = Sandbox(self)
+        box.start("--change", "README.md:200", "--override", "fast", "--reason", "long guide", local=True)
+        box.fake(claude={"write": {"app.py": "value = 2\n"}})
+        box.ok("dispatch", "--role", "implement")
+        box.commit({})
+        box.ok("verify")
+
+        output = box.refused("gate")
+
+        self.assertIn("profile must rise to standard: code app.py", output.splitlines())
+
+
+class DuplicateScenarioTest(unittest.TestCase):
+    def test_scope_refuses_scenarios_that_read_the_same(self):
+        box = Sandbox(self)
+        box.ok("init")
+        (box.repo / "PLAN.md").write_text("## Happy path\n\n1. **quantity is 2** → returns the total for 2\n")
+        spaced = {**HAPPY, "when": "quantity  is 2 "}
+        cases = (({"scenarios": [HAPPY, HAPPY]}, "H1 and H2"), ({"scenarios": [HAPPY, spaced]}, "H1 and H2"),
+                 ({"scenarios": [FAILURE, HAPPY], "blueprint": "PLAN.md", "acceptance": CRITERIA}, "H1 and H2"))
+
+        results = [box.scope(**scope) for scope, _ in cases]
+
+        self.assertEqual([(result.returncode, result.stderr) for result in results], [
+            (1, f"refused: scenarios {pair} read the same; make the name or expected result different\n")
+            for _, pair in cases])
+        self.assertEqual(box.record()["scope"], {})
+
+
+NOTED = [{"id": "Q1", "blocking": False, "summary": "slow | for\n@ops " + "y" * 200},
+         {"id": "Q2", "blocking": False, "summary": "no retry"}, {"id": "Q3", "blocking": True, "summary": "gates it"}]
+
+
+class NotedFindingTest(unittest.TestCase):
+    def test_kiwi_notes_are_shown_without_changing_the_answer(self):
+        box = reviewed(self, scope=PAIR)
+        box.certify(findings=NOTED)
+        box.publish()
+
+        output = section(box)
+        plain = box.ok("report").splitlines()
+
+        self.assertEqual((output[1], bullet(output, "Kiwi also noted")), (
+            "## Ready to merge: YES", ["slow \\| for &#64;&#8203;ops " + "y" * 200, "no retry"]))
+        self.assertEqual([line for line in plain if "noted" in line], [
+            "- Kiwi also noted: slow | for @ops " + "y" * 200, "- Kiwi also noted: no retry"])
+
+    def test_kiwi_notes_of_another_commit_or_old_evidence_are_not_shown(self):
+        box = reviewed(self, local=True)
+        box.certify(findings=NOTED)
+        record = box.record()
+        old = json.loads(json.dumps(record))
+        del old["evidence"]["qa"]["noted"]
+        box.record_path().write_text(json.dumps(old))
+        legacy = section(box)
+        box.record_path().write_text(json.dumps(record))
+        box.commit({"app.py": "value = 3\n"})
+
+        outputs = (legacy, section(box), box.ok("report").splitlines())
+
+        self.assertEqual([[line for line in lines if "noted" in line] for lines in outputs], [[], [], []])
+        self.assertEqual(legacy[1], "## Ready to merge: YES")
+
+
+class SurvivingRuleTest(unittest.TestCase):
+    def test_ready_needs_both_passing_gates_and_proven_scenarios(self):
+        box = ready(self, scope=PAIR)
+        run = box.record()
+        green = gates.ci_outcome("pass")
+        unproven = json.loads(json.dumps(run))
+        unproven["evidence"]["qa"]["scenarios"].pop()
+
+        headings = [report.section_lines(run, [], green)[1], report.section_lines(run, ["open"], green)[1],
+                    report.section_lines(unproven, [], green)[1]]
+
+        self.assertEqual(headings, ["## Ready to merge: YES", "## Ready to merge: NO", "## Ready to merge: NO"])
+
+    def test_removed_scenario_text_cannot_reach_the_pr_unescaped(self):
+        hostile = {**FAILURE, "when": f"@team | {END}", "expect": "[x](y)"}
+        box = opened(self, acceptance=CRITERIA, scenarios=[HAPPY, hostile])
+        box.ok("profile", "--change", "app.py:200")
+        box.ok("approve")
+        box.scope(acceptance=CRITERIA, scenarios=[HAPPY])
+
+        output = section(box)
+
+        self.assertEqual([line for line in output if "Removed" in line], [
+            "- **Removed from the plan after approval:** F1 &#64;&#8203;team \\| &lt;!-- "
+            "phoenixtw-verification:end --> -> \\[x](y)"])
+
+    def test_kiwi_status_survives_a_new_approval(self):
+        box = reviewed(self, local=True, scope=PAIR)
+        box.certify(verdict="FAILED", **report_of(("H1", "passed", True), ("F1", "failed", True)))
+
+        box.scope(acceptance=CRITERIA, scenarios=[HAPPY, FAILURE], requirements="Change it.")
+        box.ok("approve")
+
+        self.assertEqual([item.get("status") for item in box.record()["planned"]], ["passed", "failed"])
+
+    def test_untrusted_reports_leave_no_scenario_status(self):
+        box = reviewed(self, local=True, scope=PAIR)
+        reports = ({"invalid": True}, report_of(("H1", "passed", True)))
+
+        statuses = []
+        for fields in reports:
+            box.certify(**fields)
+            statuses.append((box.record()["evidence"]["qa"]["verdict"],
+                             [item.get("status") for item in box.record()["planned"]]))
+
+        self.assertEqual(statuses, [("INVALID", [None, None]), ("REJECTED", [None, None])])
+
+    def test_pr_table_keeps_the_whole_scenario_and_expectation(self):
+        long = {**HAPPY, "when": "w" * 300, "expect": "e" * 300}
+        box = reviewed(self, local=True, scope={"scenarios": [long]})
+        box.certify(scenarios=[{"id": "H1", "required": True, "status": "passed", "observed": "o" * 300}])
+
+        output = section(box)
+
+        self.assertEqual(rows(output), [
+            f"| H1 | {'w' * 300} | {'e' * 300} | ✅ verified | Kiwi: {'o' * 159}… |"])
+
+    def test_only_a_fast_run_is_documentation_only(self):
+        box = Sandbox(self)
+        box.start(local=True)
+        box.commit({"README.md": "New.\n"})
+        box.ok("adopt")
+        box.ok("verify")
+
+        output = section(box)
+
+        self.assertEqual(([row.split(" | ")[3] for row in rows(output)], bullet(output, "Review and Kiwi")),
+                         (["⏳ not verified yet"], []))
+
+    def test_timed_out_check_is_named_whatever_its_exit_code(self):
+        box = reviewed(self, local=True, scope={"checks": ["true", "echo ok"]})
+        record = box.record()
+        record["evidence"]["checks"]["passed"] = False
+        record["evidence"]["checks"]["commands"][0]["timed_out"] = True
+        box.record_path().write_text(json.dumps(record))
+
+        output = section(box)
+
+        self.assertEqual(bullet(output, "Checks"), ["`true` failed"])
+
+    def test_plain_report_says_incomplete_while_a_gate_fails(self):
+        box = reviewed(self, local=True)
+
+        output = box.ok("report").splitlines()
+
+        self.assertEqual(output[1], "Result: incomplete, not verified")
+
+    def test_scope_without_listed_scenarios_keeps_its_old_hash(self):
+        box = opened(self, scenarios=[])
+        hashed = ["Change the value.", [{"id": "AC1", "text": "value is 2"}], ["no new deps"], ["true"], ""]
+
+        digest = box.record()["scope"]["sha256"]
+
+        self.assertEqual(digest, hashlib.sha256(json.dumps(hashed, sort_keys=True).encode()).hexdigest())
+
+    def test_report_fetches_the_base(self):
+        box = reviewed(self)
+        box.move_base({"app.py": "value = 9\n"})
+
+        output = box.ok("report").splitlines()
+
+        self.assertIn("- outstanding: base moved on task files: app.py; merge it and refresh the base", output)
+
+
 def split_run(case, **scope):
     """Return an auto run profiled for a documentation part and a code part."""
     box = Sandbox(case)
@@ -934,6 +1279,26 @@ def publish_part(box, task, files):
 
 
 class SplitScenarioTest(unittest.TestCase):
+    def test_scenario_removed_before_the_split_stays_in_every_report(self):
+        extra = {"kind": "failure", "when": "quantity is 0", "expect": "400", "criteria": ["AC3"]}
+        box, path = split_run(self, scenarios=[HAPPY, SHARED, extra])
+        box.ok("approve")
+        record = box.record()
+        record["planned"][-1]["status"] = "failed"
+        box.record_path().write_text(json.dumps(record))
+        box.scope(acceptance=THREE, scenarios=[HAPPY, SHARED])
+
+        box.ok("split", "--file", path)
+
+        kept = {"id": "F1", "kind": "failure", "when": "quantity is 0", "expect": "400", "status": "failed"}
+        self.assertEqual([box.record(task)["planned"] for task in ("T1-docs", "T1-code")], [[kept], [kept]])
+        removed = "F1 quantity is 0 -> 400 (Kiwi: failed)"
+        self.assertEqual(box.ok("report").splitlines()[1:4], [
+            "Result: incomplete, not verified", "Profile: split",
+            f"- removed from the plan after approval: {removed}"])
+        box.ok("approve", task="T1-code")
+        self.assertIn(f"- **Removed from the plan after approval:** {removed}", section(box, task="T1-code"))
+
     def test_each_part_gets_the_scenarios_of_its_criteria(self):
         box, path = split_run(self)
 

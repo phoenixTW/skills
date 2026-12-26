@@ -321,18 +321,21 @@ def scenario_problems(expected, report):
     return problems
 
 
-def command_qa(args):
-    """Record the Kiwi verdict of the latest QA dispatch for this scope and head."""
-    directory = run_dir(args)
-    run = read_run(directory)
-    worktree = require_worktree(run)
-    require_approval(run)
-    head = gates.head(worktree)
-    calls = [call for call in run["calls"] if call["role"] == "qa" and call["status"] == "ok"
-             and call["head"] == head and call["fingerprint"]["scope_sha256"] == run["scope"]["sha256"]]
-    if not calls:
-        raise policy.PolicyError("no completed Kiwi run for this scope and head; use dispatch --role qa")
-    call = calls[-1]
+def reported_findings(report):
+    """Return the report's findings, skipping anything malformed."""
+    entries = report.get("findings")
+    return [entry for entry in entries if isinstance(entry, dict)] if isinstance(entries, list) else []
+
+
+def noted_findings(report):
+    """Return the summaries of findings that did not block certification."""
+    return [str(item.get("summary") or item.get("id") or "Kiwi finding")
+            for item in reported_findings(report) if item.get("blocking") is False]
+
+
+def judge_report(directory, run, call):
+    """Return the Kiwi report of one call and the evidence it supports."""
+    worktree, head = run["repo"]["worktree"], call["head"]
     artifacts = Path(call["artifact_dir"])
     command = validator_command(kiwi_dir() / "scripts/validate.py")
     result = subprocess.run([*command, str(artifacts), "--trace", call["log"]], capture_output=True, text=True)
@@ -348,25 +351,46 @@ def command_qa(args):
             problems.append("the worktree changed during QA")
         problems += scenario_problems(run["scope"].get("scenarios", []), report)
     verdict = "REJECTED" if reported == "CERTIFIED" and problems else reported
+    entries = [{key: str(entry.get(key, "")) for key in ("id", "status", "observed")}
+               for entry in reported_scenarios(report)]
+    return report, {"fingerprint": call["fingerprint"], "head": head, "verdict": verdict, "reported": reported,
+                    "problems": problems, "artifacts": str(artifacts), "scenarios": entries,
+                    "noted": noted_findings(report)}
+
+
+def record_qa(run, report, evidence):
+    """Store the verdict, scenario statuses and the findings it opens or closes."""
+    run["evidence"]["qa"] = evidence
+    verdict = evidence["verdict"]
+    if verdict not in ("INVALID", "REJECTED"):
+        planning.record_statuses(run, evidence["scenarios"])
+    if verdict == "CERTIFIED":
+        run["failures"]["qa"] = 0
+        for finding in run["findings"]:
+            if finding["gate"] == "qa" and finding["status"] == "open":
+                finding.update(status="fixed", evidence=f"Kiwi CERTIFIED {evidence['head']}")
+    elif verdict == "FAILED":
+        known = {finding["detail"] for finding in run["findings"]}
+        for item in reported_findings(report):
+            if item.get("blocking") and item.get("summary") not in known:
+                add_finding(run, "qa", item.get("summary", item.get("id", "Kiwi finding")))
+
+
+def command_qa(args):
+    """Record the Kiwi verdict of the latest QA dispatch for this scope and head."""
+    directory = run_dir(args)
+    run = read_run(directory)
+    worktree = require_worktree(run)
+    require_approval(run)
+    call = gates.qa_call(run, gates.head(worktree))
+    if not call:
+        raise policy.PolicyError("no completed Kiwi run for this scope and head; use dispatch --role qa")
+    report, evidence = judge_report(directory, run, call)
     with locked_run(directory) as run:
-        run["evidence"]["qa"] = {"fingerprint": call["fingerprint"], "head": head, "verdict": verdict,
-                                 "reported": reported, "problems": problems, "artifacts": str(artifacts),
-                                 "scenarios": [{key: str(entry.get(key, "")) for key in ("id", "status", "observed")}
-                                               for entry in reported_scenarios(report)]}
-        planning.record_statuses(run, run["evidence"]["qa"]["scenarios"])
-        if verdict == "CERTIFIED":
-            run["failures"]["qa"] = 0
-            for finding in run["findings"]:
-                if finding["gate"] == "qa" and finding["status"] == "open":
-                    finding.update(status="fixed", evidence=f"Kiwi CERTIFIED {head}")
-        elif verdict == "FAILED":
-            known = {finding["detail"] for finding in run["findings"]}
-            for item in report.get("findings", []):
-                if item.get("blocking") and item.get("summary") not in known:
-                    add_finding(run, "qa", item.get("summary", item.get("id", "Kiwi finding")))
-    print(f"Kiwi verdict: {verdict}" + "".join(f"\n- {problem}" for problem in problems))
-    print(f"evidence: {artifacts}")
-    return 0 if verdict == "CERTIFIED" else 1
+        record_qa(run, report, evidence)
+    print(f"Kiwi verdict: {evidence['verdict']}" + "".join(f"\n- {problem}" for problem in evidence["problems"]))
+    print(f"evidence: {evidence['artifacts']}")
+    return 0 if evidence["verdict"] == "CERTIFIED" else 1
 
 
 def plan_preconditions(run):

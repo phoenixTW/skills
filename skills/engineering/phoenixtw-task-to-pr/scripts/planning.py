@@ -81,10 +81,12 @@ def parse_scope(data, repo):
     planned = []
     if blueprint["path"]:
         planned = scenarios.parse_blueprint(Path(blueprint["path"]).read_text(encoding="utf-8", errors="replace"))
+    numbered = scenarios.numbered(planned + listed)
+    scenarios.check_distinct(numbered)
     scope = {"requirements": requirements, "acceptance": acceptance, "constraints": text_list(data, "constraints"),
              "seams": text_list(data, "seams"), "checks": checks, "blueprint": blueprint,
              "context_refs": references, "dependencies": text_list(data, "dependencies"),
-             "assumptions": text_list(data, "assumptions"), "scenarios": scenarios.numbered(planned + listed)}
+             "assumptions": text_list(data, "assumptions"), "scenarios": numbered}
     hashed = [requirements, acceptance, scope["constraints"], checks, blueprint["sha256"]]
     if listed:
         hashed.append([{key: item[key] for key in ("kind", "when", "expect", "criteria")} for item in listed])
@@ -107,32 +109,28 @@ def write_scope_files(directory, scope):
         + scenarios.expectation_section(scope["scenarios"]), encoding="utf-8")
 
 
-def planned_key(item):
-    return item["kind"], item["when"], item["expect"]
-
-
 def record_planned(run):
     """Keep every scenario ever approved, so a later removal stays visible."""
-    merged = {planned_key(item): item for item in run.get("planned", [])}
+    merged = {scenarios.identity(item): item for item in run.get("planned", [])}
     for item in run["scope"].get("scenarios", []):
-        kept = {name: item[name] for name in ("id", "kind", "when", "expect")}
-        merged[planned_key(item)] = {**merged.get(planned_key(item), {}), **kept}
+        key = scenarios.identity(item)
+        merged[key] = {**merged.get(key, {}), **{name: item[name] for name in ("id", *scenarios.IDENTITY)}}
     run["planned"] = list(merged.values())
 
 
 def record_statuses(run, entries):
     """Store Kiwi's latest status on each planned scenario it reported."""
     reported = {entry["id"]: entry["status"] for entry in entries}
-    statuses = {planned_key(item): reported[item["id"]]
+    statuses = {scenarios.identity(item): reported[item["id"]]
                 for item in run["scope"].get("scenarios", []) if item["id"] in reported}
     for item in run.get("planned", []):
-        if planned_key(item) in statuses:
-            item["status"] = statuses[planned_key(item)]
+        if scenarios.identity(item) in statuses:
+            item["status"] = statuses[scenarios.identity(item)]
 
 
 def removed_scenarios(run):
-    kept = {planned_key(item) for item in run["scope"].get("scenarios", [])}
-    return [item for item in run.get("planned", []) if planned_key(item) not in kept]
+    kept = {scenarios.identity(item) for item in run["scope"].get("scenarios", [])}
+    return [item for item in run.get("planned", []) if scenarios.identity(item) not in kept]
 
 
 def holds(previous, recommended):
@@ -142,12 +140,13 @@ def holds(previous, recommended):
 
 
 def build_profile(rules, estimate, flags, cosmetic, override=None, reason="", actual=(), adopted=False,
-                  previous=None):
+                  previous=None, by_mode=()):
     """Recommend from the actual diff, else the estimate; apply an override or a chosen floor."""
-    recommended, signals = policy.recommend_profile(rules, actual or estimate, flags, cosmetic)
+    recommended, signals = policy.recommend_profile(rules, actual or estimate, flags, cosmetic, by_mode)
     if adopted and recommended == "fast":
         recommended = "standard"
-    name = policy.apply_override(recommended, signals, override, reason, policy.first_code(actual or estimate))
+    code = policy.first_code(actual or estimate, by_mode)
+    name = policy.apply_override(recommended, signals, override, reason, code)
     previous = previous or {}
     if not override and holds(previous, recommended):
         name, reason = previous["name"], previous["reason"]

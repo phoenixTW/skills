@@ -23,7 +23,8 @@ LABELS = {
     "critical": "Kiwi CERTIFIED",
 }
 DOCUMENT_SUFFIXES = (".md", ".markdown", ".rst", ".adoc", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf")
-DOCUMENT_STEMS = ("readme", "license", "notice", "authors", "changelog")
+DOCUMENT_STEMS = ("README", "LICENSE", "NOTICE", "AUTHORS", "CHANGELOG")
+CODE_MODES = ("100755", "120000", "160000")
 CRITICAL_FLAGS = (
     "auth", "money", "personal-data", "secrets", "data-migration", "public-api",
     "cross-service", "concurrency", "infra",
@@ -175,16 +176,17 @@ def critical_path(path, patterns):
 
 def is_document(path):
     """Say whether a change to this path cannot change behaviour."""
-    name = PurePosixPath(path.lower())
-    return name.suffix in DOCUMENT_SUFFIXES or name.suffix in ("", ".txt") and name.stem in DOCUMENT_STEMS
+    name = PurePosixPath(path)
+    suffix = name.suffix.lower()
+    return suffix in DOCUMENT_SUFFIXES or suffix in ("", ".txt") and name.stem in DOCUMENT_STEMS
 
 
-def first_code(changes):
-    """Return the first changed path that is not a document, or an empty string."""
-    return next((path for path, _ in changes if not is_document(path)), "")
+def first_code(changes, by_mode=()):
+    """Return the first changed path that is code by mode or name, else empty."""
+    return next((path for path, _ in changes if path in by_mode or not is_document(path)), "")
 
 
-def recommend_profile(policy, changes, flags, cosmetic=False):
+def recommend_profile(policy, changes, flags, cosmetic=False, by_mode=()):
     """Recommend a profile from (path, changed lines) pairs and declared risk flags."""
     unknown = sorted(set(flags) - set(CRITICAL_FLAGS))
     if unknown:
@@ -199,7 +201,7 @@ def recommend_profile(policy, changes, flags, cosmetic=False):
     if signals:
         return "critical", signals
     small = 0 < files <= limits["fast_max_files"] and lines <= limits["fast_max_lines"]
-    code = first_code(changes)
+    code = first_code(changes, by_mode)
     if cosmetic and code:
         return "standard", [f"code:{code}"]
     return ("fast" if small and cosmetic else "standard"), []

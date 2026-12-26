@@ -14,6 +14,7 @@ MARKDOWN = str.maketrans({"\\": "\\\\", "|": "\\|", "`": "\\`", "[": "\\[", "<":
                           "#": "#&#8203;"})
 VERIFIED, FAILED, PENDING = "✅ verified", "❌ failed", "⏳ not verified yet"
 SKIPPED = "not run (documentation only)"
+REMOVED = "removed from the plan after approval:"
 
 
 def shortened(value):
@@ -69,7 +70,8 @@ def documentation_only(run):
     if run["profile"].get("name") != "fast" or not worktree:
         return False
     changes = gates.changed_files(worktree, run["repo"]["base_sha"])
-    return bool(changes) and not policy.first_code(changes)
+    by_mode = gates.code_by_mode(worktree, run["repo"]["base_sha"])
+    return bool(changes) and not policy.first_code(changes, by_mode)
 
 
 def kiwi_entries(run):
@@ -96,13 +98,20 @@ def scenario_rows(run):
         return [(item, SKIPPED, "none") for item in items]
     entries = kiwi_entries(run)
     if entries is None:
-        return [(item, PENDING, "Kiwi has not run on this commit") for item in items]
+        unrecorded = gates.unrecorded_qa(run)
+        reason = "the latest Kiwi run is not recorded" if unrecorded else "Kiwi has not run on this commit"
+        return [(item, PENDING, reason) for item in items]
     return [(item, *(outcome_of(run, entries[item["id"]]) if item["id"] in entries
                      else (PENDING, "Kiwi did not report it"))) for item in items]
 
 
 def verified_count(rows):
     return sum(result == VERIFIED for _, result, _ in rows)
+
+
+def noted_findings(run):
+    """Return Kiwi's non-blocking findings, only when they are for this commit."""
+    return run["evidence"]["qa"].get("noted", []) if is_current(run, "qa") else []
 
 
 def removed_lines(run, label, shown):
@@ -123,7 +132,8 @@ def report_lines(run, failures):
     rows = scenario_rows(run)
     if rows:
         lines.append(f"Scenarios: {verified_count(rows)}/{len(rows)} verified")
-    lines += removed_lines(run, "removed from the plan after approval:", scenarios.one_line)
+    lines += removed_lines(run, REMOVED, scenarios.one_line)
+    lines += [f"- Kiwi also noted: {scenarios.one_line(text)}" for text in noted_findings(run)]
     if run["approval"].get("by") == "auto":
         lines.append("Approved by: auto (user started an auto run)")
     lines += [f"- {stage}: {state}" for stage, state in gates.stages(run).items()]
@@ -153,6 +163,7 @@ def split_report_lines(directory, run):
     if any(failures for _, failures in judged):
         result = "incomplete, not verified"
     lines = [f"# {run['task']['title'] or run['task']['id']}", f"Result: {result}", "Profile: split"]
+    lines += removed_lines(run, REMOVED, scenarios.one_line)
     for part, failures in judged:
         lines += ["", *report_lines(part, failures)]
     return lines
@@ -178,7 +189,7 @@ def table_lines(rows):
     if not rows:
         return []
     lines = ["| ID | Scenario | Expected | Result | Proof |", "| --- | --- | --- | --- | --- |"]
-    lines += [f"| {item['id']} | {escape(item['when'])} | {escape(item['expect'])} | {result} | {proof} |"
+    lines += [f"| {item['id']} | {inert(item['when'])} | {inert(item['expect'])} | {result} | {proof} |"
               for item, result, proof in rows]
     return [*lines, ""]
 
@@ -206,7 +217,7 @@ def coverage_lines(run, rows):
     if extra:
         passed = sum(entry["status"] == "passed" for entry in extra)
         lines.append(f"- Kiwi also ran {len(extra)} more scenario(s), {passed} passed")
-    return lines
+    return lines + [f"- **Kiwi also noted:** {inert(text)}" for text in noted_findings(run)]
 
 
 def checks_line(run):

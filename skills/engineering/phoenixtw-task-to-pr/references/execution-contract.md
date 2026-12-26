@@ -12,11 +12,11 @@ A run's base and local setting are fixed at `init`; different ones need a new ta
 
 ## Scenarios and Kiwi
 
-Every code change is certified by Kiwi, so standard and critical both gate on checks, review and Kiwi. Fast is for documents only (`is_document` in `scripts/policy.py` is the list). Everything else, configuration included, is code. `--override fast` is refused while the change holds code, and a fast run whose diff touches code must rise to standard.
+Every code change is certified by Kiwi, so standard and critical both gate on checks, review and Kiwi. Fast is for documents only (`is_document` in `scripts/policy.py` is the list); an executable, a symlink or a submodule is code whatever its name. Everything else, configuration included, is code. `--override fast` is refused while the change holds code, and a fast run whose diff touches code must rise to standard.
 
 A standard or critical run needs at least one scenario. Without blueprint scenarios, every acceptance criterion needs one that covers it. Until then `T approve` refuses, `plan` stays pending and the gate names the gap. A kind with no scenario is allowed, and the PR names it. Fast runs, and run records written before scenarios existed (no `scenarios` key in `scope`), are exempt from the scenario requirement; they still follow the gates above.
 
-Blueprint scenarios are the numbered items under its `Happy path`, `Edge cases` and `Failure scenarios` headings; `T scope` refuses a line there that it cannot read as one. `T scope` prints each id (`H1`, `E1`, `F1`). `T qa` rejects a `CERTIFIED` report unless every listed scenario is in it as required and passed. The review names changed behaviour that no scenario covers. A scenario dropped after approval stays named in the PR, with Kiwi's last result for it.
+Blueprint scenarios are the numbered items under its `Happy path`, `Edge cases` and `Failure scenarios` level-2 headings; a section without any says `None`. `T scope` refuses a line there that it cannot read as one, numbered items under another scenario or case heading, and two scenarios with the same kind, name and expected result. It prints each id (`H1`, `E1`, `F1`). `T qa` rejects a `CERTIFIED` report unless every listed scenario is in it as required and passed. The review names changed behaviour that no scenario covers. The PR also names each scenario dropped after approval, with Kiwi's last result for it, and each non-blocking finding from Kiwi.
 
 ## Evidence and invalidation
 
@@ -28,6 +28,7 @@ A profile chosen with `--override` holds as a floor when `T profile` is rerun: a
 | --- | --- |
 | Requirements, acceptance, constraints, checks, scenarios or blueprint | approval void, all evidence stale: `T scope`, then approve again |
 | Committed source | checks, review and Kiwi stale |
+| A newer completed Kiwi run | Kiwi stale until `T qa` records it |
 | Commit message only | checks and review hold; Kiwi stale, as it binds the commit |
 | Profile rises to critical | a routine reviewer's verdict is stale: review again; an auto run also needs a passing plan review |
 | Base moved on files the task changed | evidence stale: merge the base, `T workspace --refresh-base`, rerun |

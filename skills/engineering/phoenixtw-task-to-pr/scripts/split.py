@@ -8,6 +8,7 @@ from pathlib import Path
 import gates
 import planning
 import policy
+import scenarios
 from store import TASK_ID, load_rules, locked_run, read_run, run_dir, write_run
 
 
@@ -117,10 +118,6 @@ def part_scenarios(scope, part):
             for item, criteria in owned if criteria]
 
 
-def scenario_keys(items):
-    return [{key: item[key] for key in ("kind", "when", "expect")} for item in items]
-
-
 def part_scope(parent, part, paths):
     """Return the scope input of one part: its own criteria and files, the parent's rest."""
     scope = parent["scope"]
@@ -146,7 +143,8 @@ def build_part(parent, rules, part, parts):
                                             part.get("cosmetic", False))
     run["part"] = {"of": parent["task"]["id"], "files": part["files"], "siblings": siblings,
                    "acceptance": data["acceptance"], "checks": data["checks"],
-                   "scenarios": scenario_keys(data["scenarios"])}
+                   "scenarios": [{key: item[key] for key in scenarios.IDENTITY} for item in data["scenarios"]]}
+    run["planned"] = [dict(item) for item in planning.removed_scenarios(parent)]
     return task, run, data
 
 
@@ -169,8 +167,8 @@ def check_kept(run, scope):
         missing = [item for item in part.get(key, []) if item not in present[kind]]
         if missing:
             raise policy.PolicyError(f"{run['task']['id']} must keep its assigned {kind}: {missing[0]}")
-    present = scenario_keys(scope["scenarios"])
-    dropped = [item["when"] for item in part.get("scenarios", []) if item not in present]
+    present = set(map(scenarios.identity, scope["scenarios"]))
+    dropped = [item["when"] for item in part.get("scenarios", []) if scenarios.identity(item) not in present]
     if dropped:
         raise policy.PolicyError(f"{run['task']['id']} must keep its assigned scenario: {dropped[0]}")
 

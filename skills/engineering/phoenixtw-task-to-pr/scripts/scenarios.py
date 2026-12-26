@@ -8,26 +8,42 @@ import policy
 KINDS = {"happy": "H", "edge": "E", "failure": "F"}
 SECTIONS = {"happy path": ("happy", "Happy path"), "edge case": ("edge", "Edge cases"),
             "failure scenario": ("failure", "Failure scenarios")}
-LISTED_KEYS = {"kind", "when", "expect", "criteria"}
+IDENTITY = ("kind", "when", "expect")
+LISTED_KEYS = {*IDENTITY, "criteria"}
 COMMENT = re.compile(r"^[ \t]*<!--(?:(?!<!--)[\s\S])*?-->|<!--(?:(?!<!--).)*?-->", re.M)
 SECTION = re.compile(rf"##\s+({'|'.join(SECTIONS)})", re.I)
 MISPLACED = re.compile(rf"\s*#+\s+({'|'.join(SECTIONS)})", re.I)
 SECTION_END = re.compile(r"#{1,2}(\s|$)")
 ITEM = re.compile(r" {0,2}\d+[.)]\s+(\S.*)")
-PROSE = re.compile(r" {0,2}[A-Za-z(_]")
+EMPTY_NOTE = re.compile(r" {0,2}(none|n/a|not applicable)(?!\w)", re.I)
+HEADING = re.compile(r"\s*#+\s+(.*)")
+SCENARIO_WORD = re.compile(r"\b(scenario|case)s?\b", re.I)
 NAME = re.compile(r"(\*\*|__)(.+?)\1(.*)")
 LABEL = re.compile(r"(\s+)(?:[-*+]\s+)?(?:\*\*|__)?(setup|action|expected)(?:\*\*|__)?\s*:(?:\*\*|__)?\s*(.*)", re.I)
 INLINE_LABEL = re.compile(r"(?<=[.;])\s+(?=(?:Setup|Action|Expected):)")
 BULLET = re.compile(r"(\s*)[-*+]\s")
 
 
+def headings(lines):
+    """Yield each heading's number, line, title and whether a numbered item follows."""
+    found = [(index, match.group(1).strip()) for index, line in enumerate(lines) if (match := HEADING.match(line))]
+    ends = [index for index, _ in found[1:]] + [len(lines)]
+    for (index, title), end in zip(found, ends):
+        yield index + 1, lines[index], title, any(map(ITEM.match, lines[index + 1:end]))
+
+
 def check_headings(lines):
-    """Refuse a scenario heading at another level when its real section is absent."""
+    """Refuse a heading whose scenarios would not be read."""
     opened = {found.group(1).lower() for line in lines if (found := SECTION.match(line))}
-    for number, line in enumerate(lines, 1):
-        found = MISPLACED.match(line)
-        if found and found.group(1).lower() not in opened:
+    for number, line, title, numbered in headings(lines):
+        if SECTION.match(line):
+            continue
+        misplaced = MISPLACED.match(line)
+        if misplaced and (numbered or misplaced.group(1).lower() not in opened):
             raise policy.PolicyError(f"blueprint line {number} must be a level-2 heading: {line.strip()}")
+        if not misplaced and numbered and SCENARIO_WORD.search(title):
+            raise policy.PolicyError(f'blueprint line {number} has scenarios under "{title}"; use Happy path, '
+                                     "Edge cases or Failure scenarios")
 
 
 def blueprint_items(text):
@@ -46,7 +62,7 @@ def blueprint_items(text):
             items.append(item)
         elif item and line[0].isspace():
             item[2].append(line)
-        elif item or not PROSE.match(line):
+        elif item or not EMPTY_NOTE.match(line):
             raise policy.PolicyError(f'blueprint line {number} under "{section[1]}" is not a numbered scenario: '
                                      f"{line.strip()}")
     check_headings(lines)
@@ -120,6 +136,21 @@ def numbered(items):
 
 def one_line(value):
     return " ".join(value.split())
+
+
+def identity(item):
+    """Return what makes two scenarios the same one, however they are spaced."""
+    return tuple(one_line(item[key]) for key in IDENTITY)
+
+
+def check_distinct(items):
+    """Refuse two scenarios that a reader could not tell apart."""
+    seen = {}
+    for item in items:
+        first = seen.setdefault(identity(item), item["id"])
+        if first != item["id"]:
+            raise policy.PolicyError(f"scenarios {first} and {item['id']} read the same; "
+                                     "make the name or expected result different")
 
 
 def text_line(item):

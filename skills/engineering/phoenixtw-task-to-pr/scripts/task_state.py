@@ -95,10 +95,11 @@ def command_profile(args):
         estimate = estimate or [tuple(item) for item in previous.get("estimate", [])]
         worktree = gates.live_worktree(run)
         actual = gates.changed_files(worktree, run["repo"]["base_sha"]) if worktree else []
+        by_mode = gates.code_by_mode(worktree, run["repo"]["base_sha"]) if worktree else set()
         flags = sorted(set(previous.get("flags", [])) | set(args.flag))
         adopted = run["evidence"]["implement"].get("adopted", False)
         run["profile"] = profile = build_profile(rules, estimate, flags, cosmetic, args.override, args.reason,
-                                                 actual, adopted, previous)
+                                                 actual, adopted, previous, by_mode)
         has_blueprint = bool(run["scope"].get("blueprint", {}).get("path"))
         auto = run.get("auto")
         gap = scenarios.gap(run)
