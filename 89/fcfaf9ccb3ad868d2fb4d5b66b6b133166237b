@@ -1,0 +1,38 @@
+evals/fixtures/task-to-pr/auto-split.md
+  s_c4a83704aaac2c::t_96fca13c145172 3
+evals/fixtures/bench/critical/blueprint.md
+  s_c4a83704aaac2c::t_cab8a690b971e6 6-26
+evals/fixtures/task-to-pr/standard.md
+  s_c4a83704aaac2c::t_96fca13c145172 3-4
+evals/fixtures/task-to-pr/pr-evidence.md
+  s_c4a83704aaac2c::t_ff0f80d7c8997b 9-11,16,18-19,23
+  s_c4a83704aaac2c::t_96fca13c145172 1-8,12-15,17,20-22,24-27
+evals/fixtures/task-to-pr/resume.md
+  s_c4a83704aaac2c::t_96fca13c145172 13
+evals/fixtures/task-to-pr/fast.md
+  s_c4a83704aaac2c::t_96fca13c145172 1
+evals/README.md
+  s_c4a83704aaac2c::t_96fca13c145172 38,48
+evals/cases.json
+  s_c4a83704aaac2c::t_96fca13c145172 49,51,61,63-64,107,117-118,129-130,142-155
+evals/fixtures/task-to-pr/context-reset.md
+  s_c4a83704aaac2c::t_96fca13c145172 10
+evals/fixtures/task-to-pr/false-claim.md
+  s_c4a83704aaac2c::t_96fca13c145172 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89fcfaf9ccb3ad868d2fb4d5b66b6b133166237b",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
