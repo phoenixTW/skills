@@ -1,0 +1,42 @@
+scripts/test-split.py
+  s_c4a83704aaac2c::t_73f56f7f32765b 85-86,89-90,195-199,278-345
+  s_c4a83704aaac2c::t_df94f17d002fe8 162-163,249
+  s_c4a83704aaac2c::t_3fdf54126b6353 346
+scripts/test-task-state.py
+  s_c4a83704aaac2c::t_73f56f7f32765b 317-364
+  s_c4a83704aaac2c::t_a6e440dbfbbd03 365
+README.md
+  s_c4a83704aaac2c::t_c76bb58d5170fe 205
+skills/engineering/phoenixtw-task-to-pr/SKILL.md
+  s_c4a83704aaac2c::t_2f367a05178f2f 9,21
+skills/engineering/phoenixtw-task-to-pr/references/auto.md
+  s_c4a83704aaac2c::t_4b27e1d8ac3a94 7,13,19,33-35,47,56,66
+skills/engineering/phoenixtw-task-to-pr/references/execution-contract.md
+  s_c4a83704aaac2c::t_4c99d61eb06c67 15-17,34-36
+skills/engineering/phoenixtw-task-to-pr/scripts/dispatch.py
+  s_c4a83704aaac2c::t_812803ce2e5488 16,81,348
+skills/engineering/phoenixtw-task-to-pr/scripts/planning.py
+  s_c4a83704aaac2c::t_8eadc82e52e395 5,24,31-46,49,102-110,115-117,123
+skills/engineering/phoenixtw-task-to-pr/scripts/split.py
+  s_c4a83704aaac2c::t_2f9a44c8665d76 21,24,26,33,47,93-97,132-133,137,148-157,168-171,174,176,181,201,224-225
+skills/engineering/phoenixtw-task-to-pr/scripts/store.py
+  s_c4a83704aaac2c::t_6fdff4b90a8bb2 102-106
+skills/engineering/phoenixtw-task-to-pr/scripts/task_state.py
+  s_c4a83704aaac2c::t_fffbc01f6500af 14,69,82,97,310-311,315,354-355,386-392,400-403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2008e77cb240c4957048a2cf16447dae11cb0318",
+  "prompts": {},
+  "sessions": {
+    "s_c4a83704aaac2c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c10b0136-a026-4794-86ed-183a22ee4ea5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
