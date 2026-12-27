@@ -1,0 +1,28 @@
+scripts/test-scenarios.py
+  s_f9b9592d2cbbb0::t_ffa6b1f4af2681 513,556-616
+  s_f9b9592d2cbbb0::t_e048ea02c4b3bd 617
+scripts/test-split.py
+  s_f9b9592d2cbbb0::t_ffa6b1f4af2681 363-381
+scripts/task_to_pr_sandbox.py
+  s_f9b9592d2cbbb0::t_ffa6b1f4af2681 98-99
+skills/engineering/phoenixtw-task-to-pr/scripts/gates.py
+  s_f9b9592d2cbbb0::t_0f1d4de78364a9 111-112,115-121,260-262,266-267,270-275,281
+skills/engineering/phoenixtw-task-to-pr/references/execution-contract.md
+  s_f9b9592d2cbbb0::t_0f1d4de78364a9 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7c10095017d86b283203c20daf7dd2e36479f9a8",
+  "prompts": {},
+  "sessions": {
+    "s_f9b9592d2cbbb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e0827a3-ed6e-4081-a3df-a17a4bea1ec4",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
