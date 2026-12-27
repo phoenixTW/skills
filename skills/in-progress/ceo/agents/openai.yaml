@@ -1,0 +1,5 @@
+interface:
+  display_name: "CEO"
+  short_description: "Decide whether an idea is worth building"
+policy:
+  allow_implicit_invocation: false

@@ -12,6 +12,7 @@ Included in the unified installer, native marketplace plugins, and `scripts/link
 - **[incident-response](./incident-response/SKILL.md)** — Investigate one incident, prepare a verified product fix and write a linked wiki postmortem. Provider-neutral automation contract inspired by Benny. User-invoked.
 - **[blast-radius](./blast-radius/SKILL.md)**: Trace breakage beyond the diff, prove safety facts, fix clear bugs, and assess readiness before a PR or merge. Adapted from PStack. User-invoked.
 - **[unslop](./unslop/SKILL.md)**: Remove AI writing patterns from drafts and final reports while preserving meaning and evidence. Adapted from PStack. Model-invoked.
+- **[ceo](./ceo/SKILL.md)**: Challenge an idea from the business side before technical planning: competitor scan, evidence score, verdict, and the cheapest launch that tests one hypothesis. Lean Startup parts adapted from Wondel.ai. User-invoked.
 - **[loop-me](./loop-me/SKILL.md)**: Grill yourself into implementable workflow specs over multiple sessions, using the current directory as a stateful workspace. User-invoked.
 - **[writing-beats](./writing-beats/SKILL.md)**: Shape an article as a journey of beats, choose-your-own-adventure style. Pick a starting beat, write only that beat, then pivot to the next, until the article reaches a natural end.
 - **[writing-fragments](./writing-fragments/SKILL.md)**: Grilling session that mines you for fragments (heterogeneous nuggets of writing) and appends them to a single document as raw material for a future article.
