@@ -15,3 +15,5 @@ Run typechecking regularly, single test files regularly, and the full test suite
 Once done, use /code-review to review the work.
 
 Commit your work to the current branch.
+
+As you implement this feature, note every taste and design choice you make that I didn’t specify in the prompt. At the end, list them one by one, along with the alternatives you considered.
