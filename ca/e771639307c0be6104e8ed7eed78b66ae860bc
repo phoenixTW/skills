@@ -1,0 +1,14 @@
+skills/engineering/implement/SKILL.md
+  h_2de6621d66791b 18-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cae771639307c0be6104e8ed7eed78b66ae860bc",
+  "prompts": {},
+  "humans": {
+    "h_2de6621d66791b": {
+      "author": "Kaustav Chakraborty <me@iamkaustav.com>"
+    }
+  }
+}
